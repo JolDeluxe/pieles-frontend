@@ -5,16 +5,13 @@ import { cn } from '@/lib/utils/cn';
 import { usePermissions } from '@/shared/hooks/use-permissions';
 import { useLayoutUI } from '@/layouts/use-layout-ui';
 
-// Listados
+// Listados y Almacenistas
 import { useListados } from '@/features/listados/hooks/use-listados';
 import { useLineasProduccion } from '@/features/listados/hooks/use-lineas-produccion';
+import { useAlmacenistas } from '@/features/listados/hooks/use-almacenistas';
 import { ListadosPendientesParalelaTable } from '@/features/listados/components/listados-pendientes-paralela-table';
+import { ListadosAlmacenistasGrid } from '@/features/listados/components/listados-almacenistas-grid';
 import { clasificarListadosPorArea } from '@/features/listados/utils/classify-listados';
-
-// Vales
-import { useVales } from '@/features/vales/hooks/use-vales';
-import { ValesPendientesParalelaTable } from '@/features/vales/components/vales-pendientes-paralela-table';
-import { classifyVales } from '@/features/vales/utils/classify-vales';
 
 import type { ModuloProyeccion, ProyeccionPageProps } from '../types/proyeccion.types';
 
@@ -27,20 +24,20 @@ function formatFecha(fechaStr: string): string {
   return `${day}/${month}/${year}`;
 }
 
-const INACTIVITY_MS = 10 * 1000; // 10 segundos configurados para pruebas de inactividad
+const INACTIVITY_MS = 10 * 1000; // 10 segundos para activar pantalla completa por inactividad
+const ROTATION_INTERVAL_MS = 18 * 1000; // 18 segundos para alternar entre Programas y Almacenistas
 
 /**
  * Pantalla Principal de PROYECCIÓN DE PLANTA.
- * Muestra los listados y vales pendientes en tiempo real sin ruido visual innecesario.
+ * Muestra los programas pendientes y la vista por almacenistas con rotación automática.
  */
-export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
+export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
   const { hasPermission } = usePermissions();
   const { fullscreenMode, setFullscreenMode } = useLayoutUI();
   const canVerListados = hasPermission('listado:ver');
-  const canVerVales = hasPermission('vale:ver');
-  const canVer = canVerListados || canVerVales;
+  const canVer = canVerListados;
 
-  // ─── Reloj Digital en Vivo (actualización cada segundo) ─────────────────────
+  // ─── Reloj Digital (actualización cada segundo) ─────────────────────────────
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 1000);
@@ -61,7 +58,7 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
     year: 'numeric',
   });
 
-  // ─── Datos en Tiempo Real: Listados Pendientes ──────────────────────────────
+  // ─── Datos de Listados Pendientes ───────────────────────────────────────────
   const {
     items: itemsListados,
     isLoading: isLoadingListados,
@@ -77,6 +74,13 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
   });
 
   const { todasLasLineas } = useLineasProduccion();
+
+  const {
+    almacenistas,
+    isLoading: isLoadingAlmacenistas,
+    error: errorAlmacenistas,
+    reloadAlmacenistas,
+  } = useAlmacenistas();
 
   const itemsListadosPendientes = useMemo(() => {
     return itemsListados.filter((item) => {
@@ -101,47 +105,51 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
     return clasificarListadosPorArea(itemsListadosPendientes, todasLasLineas);
   }, [itemsListadosPendientes, todasLasLineas]);
 
-  // ─── Datos en Tiempo Real: Vales Pendientes ─────────────────────────────────
-  const {
-    items: itemsVales,
-    isLoading: isLoadingVales,
-    error: errorVales,
-    reload: reloadVales,
-    highlightedIds: highlightedValesIds,
-    entregandoIds: entregandoValesIds,
-    descontandoIds: descontandoValesIds,
-  } = useVales({
-    scopeView: 'general',
-    fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO',
-    customLimit: 500,
-  });
+  // ─── Control de Vistas y Rotación Automática (Programas <-> Almacenistas) ───
+  const [activeTab, setActiveTab] = useState<ModuloProyeccion>(
+    props?.initialVista === 'almacenistas' ? 'almacenistas' : 'listados',
+  );
+  const [autoRotate, setAutoRotate] = useState<boolean>(true);
+  const [rotationProgress, setRotationProgress] = useState<number>(0);
 
-  const itemsValesPendientes = useMemo(() => {
-    return itemsVales.filter((item) => {
-      if (descontandoValesIds.includes(item.id) || entregandoValesIds.includes(item.id)) {
-        return true;
-      }
-      return item.estado !== 'CANCELADO' && item.estado !== 'DESCONTADO';
-    });
-  }, [itemsVales, descontandoValesIds, entregandoValesIds]);
+  useEffect(() => {
+    if (!autoRotate) {
+      setRotationProgress(0);
+      return;
+    }
 
-  const {
-    botaItems: valesBota,
-    accesoriosItems: valesAccesorios,
-    otroItems: valesOtro,
-  } = useMemo(() => {
-    return classifyVales(itemsValesPendientes);
-  }, [itemsValesPendientes]);
+    const startTime = Date.now();
+    const tickInterval = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const pct = Math.min(100, (elapsed / ROTATION_INTERVAL_MS) * 100);
+      setRotationProgress(pct);
+    }, 150);
 
-  // ─── Control de Vistas (Listados activo en sistema de pieles) ───────────────
-  const activeTab: ModuloProyeccion = 'listados';
+    const switchTimeout = setTimeout(() => {
+      setActiveTab((prev) => (prev === 'listados' ? 'almacenistas' : 'listados'));
+      setRotationProgress(0);
+    }, ROTATION_INTERVAL_MS);
 
-  // ─── Modo Pantalla Completa & Detección de Inactividad ──────────────────────
+    return () => {
+      clearInterval(tickInterval);
+      clearTimeout(switchTimeout);
+    };
+  }, [autoRotate, activeTab]);
+
+  const handleSelectTab = (tab: ModuloProyeccion) => {
+    setActiveTab(tab);
+    setRotationProgress(0);
+  };
+
+  // ─── Modo Pantalla Completa, Nav Reactivo & Detección de Inactividad ────────
   const containerRef = useRef<HTMLDivElement>(null);
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMousePosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isNavHovered, setIsNavHovered] = useState<boolean>(false);
 
-  // Alternar pantalla completa: oculta el layout (Sidebar/Navbar) y solicita fullscreen nativo
+  // En pantalla completa el nav es compacto por defecto y crece suavemente al acercar el cursor
+  const isNavCompact = fullscreenMode && !isNavHovered;
+
   const toggleFullscreen = async () => {
     try {
       if (!fullscreenMode) {
@@ -193,7 +201,7 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
     };
   }, [setFullscreenMode]);
 
-  // Temporizador de inactividad de 10 segundos para pruebas
+  // Temporizador de inactividad de 10 segundos
   useEffect(() => {
     const resetTimer = () => {
       if (inactivityTimerRef.current) {
@@ -201,7 +209,6 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
       }
 
       inactivityTimerRef.current = setTimeout(() => {
-        // Al cumplir 10 segundos sin interacción, activar pantalla completa automáticamente
         if (!fullscreenMode) {
           setFullscreenMode(true);
           if (containerRef.current && !document.fullscreenElement) {
@@ -220,7 +227,6 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
         lastMousePosRef.current = { x: mouseEvt.clientX, y: mouseEvt.clientY };
       }
 
-      // Si ya está maximizado, no reiniciar el timer para no interferir
       if (fullscreenMode) return;
       resetTimer();
     };
@@ -249,7 +255,7 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
         regs.forEach((r) => void r.update());
       });
     }
-    await Promise.allSettled([reloadListados(), reloadVales()]);
+    await Promise.allSettled([reloadListados(), reloadAlmacenistas()]);
   };
 
   if (!canVer) {
@@ -270,83 +276,137 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
     <div
       ref={containerRef}
       className={cn(
-        'w-full select-none space-y-3 transition-colors',
+        'w-full select-none space-y-2.5 transition-colors',
         fullscreenMode ? 'bg-app-surface' : '',
       )}
     >
-      {/* ─── ENCABEZADO MULTIFUNCIÓN DE PROYECCIÓN ─── */}
-      <div className="relative overflow-hidden bg-app-surface border border-border rounded-xl px-3 py-2.5 sm:px-4 sm:py-3 shadow-2xs flex items-center justify-between gap-3 flex-wrap">
-        {/* Barra superior de rotación (deshabilitada en sistema de pieles) */}
-
-        {/* Lado izquierdo: Selector de módulos de Proyección (Listados / Vales con texto e icono más grande y claro) */}
-        <div className="flex items-center gap-2 flex-wrap pt-0.5">
-          <div className="flex items-center gap-1.5 p-1 bg-app-surface-muted/90 rounded-xl border border-border/70">
-            {canVerListados && (
-              <div
-                className="flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-black tracking-wide select-none bg-app-surface text-brand-primary shadow-xs border-2 border-brand-primary/40 cursor-default"
-              >
-                <Icon name="format_list_bulleted" size="18px" />
-                <span>PROGRAMAS</span>
-                <span className="px-2 py-0.5 rounded-full text-xs sm:text-sm font-mono font-bold leading-tight bg-brand-primary text-white">
-                  {itemsListadosPendientes.length}
-                </span>
-              </div>
-            )}
-
-            {/* Vales temporalmente deshabilitados en proyección
-            {canVerVales && (
-              <button
-                type="button"
-                onClick={() => handleSelectTab('vales')}
-                disabled={!hasVales}
-                className={cn(
-                  'flex items-center gap-2.5 px-3.5 py-2 rounded-lg text-sm sm:text-base font-black tracking-wide transition-all select-none',
-                  activeTab === 'vales'
-                    ? 'bg-app-surface text-brand-primary shadow-xs border-2 border-brand-primary/40 cursor-default'
-                    : !hasVales
-                      ? 'text-text-muted/40 bg-transparent border-transparent opacity-40 cursor-default pointer-events-none'
-                      : 'text-text-muted hover:text-text-primary hover:bg-app-surface/60 cursor-pointer',
-                )}
-              >
-                <Icon name="receipt_long" size="18px" />
-                <span>VALES</span>
-                <span
-                  className={cn(
-                    'px-2 py-0.5 rounded-full text-xs sm:text-sm font-mono font-bold leading-tight',
-                    activeTab === 'vales'
-                      ? 'bg-brand-primary text-white'
-                      : !hasVales
-                        ? 'bg-cuadra-arena/40 text-text-muted/50 border border-border/30'
-                        : 'bg-cuadra-arena text-text-secondary border border-border/80',
-                  )}
-                >
-                  {itemsValesPendientes.length}
-                </span>
-              </button>
-            )}
-            */}
+      {/* ─── ENCABEZADO MULTIFUNCIÓN DE PROYECCIÓN (REACTIVO AL ACERCAR EL CURSOR) ─── */}
+      <div
+        onMouseEnter={() => setIsNavHovered(true)}
+        onMouseLeave={() => setIsNavHovered(false)}
+        className={cn(
+          'relative overflow-hidden bg-app-surface border border-border rounded-xl shadow-2xs flex items-center justify-between gap-2 flex-wrap transition-all duration-200',
+          isNavCompact ? 'px-2.5 py-1 opacity-85' : 'px-3 py-2 sm:px-4 sm:py-2.5 opacity-100',
+        )}
+      >
+        {/* Barra superior de progreso de rotación automática */}
+        {autoRotate && (
+          <div className="absolute top-0 left-0 right-0 h-0.5 bg-border/30 overflow-hidden">
+            <div
+              className="h-full bg-brand-primary transition-all duration-150 ease-linear"
+              style={{ width: `${rotationProgress}%` }}
+            />
           </div>
+        )}
 
-          {/* Control de Rotación Automática (comentado mientras Vales esté deshabilitado)
-          {canVerListados && canVerVales && (
+        {/* Lado izquierdo: Selector de módulos (Programas / Almacenistas) + Icono de rotación */}
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div
+            className={cn(
+              'flex items-center gap-1 bg-app-surface-muted/90 rounded-lg border border-border/70 transition-all duration-200',
+              isNavCompact ? 'p-0.5' : 'p-1',
+            )}
+          >
             <button
               type="button"
-              ...
+              onClick={() => handleSelectTab('listados')}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md font-black tracking-wide transition-all duration-200 select-none',
+                isNavCompact
+                  ? 'px-2 py-0.5 text-[11px]'
+                  : 'px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm',
+                activeTab === 'listados'
+                  ? 'bg-app-surface text-brand-primary shadow-2xs border border-brand-primary/40 cursor-default'
+                  : 'text-text-muted hover:text-text-primary hover:bg-app-surface/60 cursor-pointer',
+              )}
+            >
+              <Icon name="format_list_bulleted" size={isNavCompact ? '14px' : '16px'} />
+              <span>PROGRAMAS</span>
+              <span
+                className={cn(
+                  'rounded-full font-mono font-bold leading-tight transition-all duration-200',
+                  isNavCompact ? 'px-1.5 py-0 text-[10px]' : 'px-1.5 py-0.5 text-[11px]',
+                  activeTab === 'listados'
+                    ? 'bg-brand-primary text-white'
+                    : 'bg-cuadra-arena text-text-secondary border border-border/80',
+                )}
+              >
+                {itemsListadosPendientes.length}
+              </span>
             </button>
-          )}
-          */}
+
+            <button
+              type="button"
+              onClick={() => handleSelectTab('almacenistas')}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md font-black tracking-wide transition-all duration-200 select-none',
+                isNavCompact
+                  ? 'px-2 py-0.5 text-[11px]'
+                  : 'px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm',
+                activeTab === 'almacenistas'
+                  ? 'bg-app-surface text-brand-primary shadow-2xs border border-brand-primary/40 cursor-default'
+                  : 'text-text-muted hover:text-text-primary hover:bg-app-surface/60 cursor-pointer',
+              )}
+            >
+              <Icon name="badge" size={isNavCompact ? '14px' : '16px'} />
+              <span>ALMACENISTAS</span>
+              <span
+                className={cn(
+                  'rounded-full font-mono font-bold leading-tight transition-all duration-200',
+                  isNavCompact ? 'px-1.5 py-0 text-[10px]' : 'px-1.5 py-0.5 text-[11px]',
+                  activeTab === 'almacenistas'
+                    ? 'bg-brand-primary text-white'
+                    : 'bg-cuadra-arena text-text-secondary border border-border/80',
+                )}
+              >
+                {almacenistas.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Botón de Rotación Automática (Solo icono girando) */}
+          <button
+            type="button"
+            onClick={() => setAutoRotate((prev) => !prev)}
+            className={cn(
+              'rounded-lg border flex items-center justify-center transition-all duration-200 cursor-pointer select-none',
+              isNavCompact ? 'h-6 w-6' : 'h-8 w-8',
+              autoRotate
+                ? 'bg-brand-primary/10 border-brand-primary/35 text-brand-primary'
+                : 'bg-app-surface border-border text-text-muted hover:text-text-primary',
+            )}
+            title={
+              autoRotate
+                ? 'Alternancia automática activa (clic para pausar)'
+                : 'Alternancia automática en pausa (clic para reanudar)'
+            }
+          >
+            <Icon
+              name={autoRotate ? 'autorenew' : 'pause'}
+              size={isNavCompact ? '14px' : '16px'}
+              className={cn(autoRotate && 'animate-spin')}
+              style={autoRotate ? { animationDuration: '5s' } : undefined}
+            />
+          </button>
         </div>
 
-        {/* Lado derecho: Reloj digital discreto + Acciones de proyección */}
-        <div className="flex items-center gap-3 ml-auto pt-0.5">
-          {/* Reloj Digital en Vivo (tamaño limpio y discreto) */}
+        {/* Lado derecho: Reloj digital + Acciones de proyección */}
+        <div className="flex items-center gap-2 ml-auto">
+          {/* Reloj Digital */}
           <div className="flex flex-col items-end text-right leading-tight">
-            <span className="text-xs sm:text-sm font-bold font-mono text-text-primary tracking-wide">
+            <span
+              className={cn(
+                'font-bold font-mono text-text-primary tracking-wide transition-all duration-200',
+                isNavCompact ? 'text-[11px]' : 'text-xs sm:text-sm',
+              )}
+            >
               {timeString}
             </span>
-            <span className="text-[10px] text-text-muted capitalize">
-              {dateString}
-            </span>
+            {!isNavCompact && (
+              <span className="text-[10px] text-text-muted capitalize">
+                {dateString}
+              </span>
+            )}
           </div>
 
           {/* Botón de Recarga / Sincronización */}
@@ -355,12 +415,15 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
             variant="outline"
             size="sm"
             onClick={handleReloadData}
-            className="h-8 w-8 p-0 border-border bg-app-surface hover:bg-app-surface-muted/60 text-text-primary shadow-2xs group"
+            className={cn(
+              'p-0 border-border bg-app-surface hover:bg-app-surface-muted/60 text-text-primary shadow-2xs group transition-all duration-200',
+              isNavCompact ? 'h-6 w-6' : 'h-8 w-8',
+            )}
             title="Sincronizar y forzar actualización"
           >
             <Icon
               name="refresh"
-              size="18px"
+              size={isNavCompact ? '14px' : '16px'}
               className="text-text-secondary group-hover:text-text-primary group-hover:rotate-180 transition-transform duration-500"
             />
           </Button>
@@ -372,7 +435,8 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
             size="sm"
             onClick={toggleFullscreen}
             className={cn(
-              'h-8 px-2.5 sm:px-3 text-xs font-semibold gap-1.5 border-border bg-app-surface hover:bg-app-surface-muted/60 text-text-primary shadow-2xs cursor-pointer',
+              'font-semibold gap-1 border-border bg-app-surface hover:bg-app-surface-muted/60 text-text-primary shadow-2xs cursor-pointer transition-all duration-200',
+              isNavCompact ? 'h-6 px-2 text-[11px]' : 'h-8 px-2.5 text-xs',
               fullscreenMode && 'border-brand-primary/40 text-brand-primary',
             )}
             title={
@@ -383,12 +447,14 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
           >
             <Icon
               name={fullscreenMode ? 'fullscreen_exit' : 'fullscreen'}
-              size="16px"
+              size={isNavCompact ? '14px' : '16px'}
               className="text-brand-primary"
             />
-            <span className="hidden sm:inline">
-              {fullscreenMode ? 'Salir' : 'Pantalla Completa'}
-            </span>
+            {!isNavCompact && (
+              <span className="hidden sm:inline">
+                {fullscreenMode ? 'Salir' : 'Pantalla Completa'}
+              </span>
+            )}
           </Button>
         </div>
       </div>
@@ -433,26 +499,22 @@ export function ProyeccionPage(_props?: ProyeccionPageProps): ReactNode {
         ) : (
           <div className="space-y-3">
             {/* Error de conexión */}
-            {errorVales && !isLoadingVales && (
+            {(errorListados || errorAlmacenistas) && !isLoadingListados && !isLoadingAlmacenistas && (
               <div className="p-3 bg-danger/10 border border-danger/20 rounded-lg text-xs text-danger font-medium flex items-center gap-2">
                 <Icon name="error" size="xs" />
-                {errorVales}
+                {errorListados || errorAlmacenistas}
               </div>
             )}
 
-            {/* Tablero Paralelo Oficial de Vales (BOTA | ACCESORIOS | OTRO) */}
-            <ValesPendientesParalelaTable
-              botaItems={valesBota}
-              accesoriosItems={valesAccesorios}
-              otroItems={valesOtro}
+            {/* Tabla Paralela Agrupada por Almacenista (Pendiente hasta Entrega Afectada) */}
+            <ListadosAlmacenistasGrid
+              almacenistas={almacenistas}
+              listadosPendientes={itemsListadosPendientes}
               formatFecha={formatFecha}
-              isLoading={isLoadingVales}
-              allowSelection={false}
-              hideActions={true}
-              highlightedValeId={highlightedValesIds}
-              entregandoValeId={entregandoValesIds}
-              descontandoValeId={descontandoValesIds}
-              emptyMessage="Todos los vales completados"
+              isLoading={isLoadingListados || isLoadingAlmacenistas}
+              highlightedIds={highlightedListadosIds}
+              entregandoIds={entregandoListadosIds}
+              descontandoIds={descontandoListadosIds}
             />
           </div>
         )}

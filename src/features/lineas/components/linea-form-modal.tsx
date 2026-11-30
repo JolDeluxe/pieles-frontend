@@ -41,24 +41,28 @@ export function LineaFormModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const pielesDepto =
+    departamentos.find((d) => d.codigo === 'PIELES') ||
+    departamentos.find((d) => d.estado === 'ACTIVO' && d.codigo !== 'MATERIA_PRIMA') ||
+    departamentos[0];
+
   useEffect(() => {
     if (isOpen) {
       if (linea) {
         setNombre(linea.nombre.toUpperCase());
-        setDepartamentoId(linea.departamentoId);
+        setDepartamentoId(pielesDepto?.id || linea.departamentoId);
         setArea(linea.area);
         setDiasTolerancia(linea.diasTolerancia ?? 3);
       } else {
         setNombre('');
-        const defaultDepto = departamentos.find((d) => d.estado === 'ACTIVO') || departamentos[0];
-        setDepartamentoId(defaultDepto?.id || 0);
+        setDepartamentoId(pielesDepto?.id || 0);
         setArea('BOTA');
         setDiasTolerancia(3);
       }
       setError(null);
       setIsSubmitting(false);
     }
-  }, [isOpen, linea, departamentos]);
+  }, [isOpen, linea, departamentos, pielesDepto?.id]);
 
   if (!isOpen) return null;
 
@@ -151,24 +155,31 @@ export function LineaFormModal({
             </div>
           )}
 
-          {/* Departamento */}
+          {/* Departamento fijo en Pieles */}
           <div className="space-y-1.5">
             <Label htmlFor="departamento">
-              Departamento {isEditing ? '(Asignado)' : '*'}
+              Departamento (Asignado)
             </Label>
             <Select
               id="departamento"
-              value={departamentoId || ''}
-              onChange={(e) => setDepartamentoId(Number(e.target.value))}
-              disabled={isEditing || isSubmitting}
+              value={departamentoId || pielesDepto?.id || ''}
+              onChange={() => {}}
+              disabled
               required
             >
-              <option value="">Selecciona un departamento...</option>
-              {departamentos.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.nombre.toUpperCase()}
+              {pielesDepto ? (
+                <option value={pielesDepto.id}>
+                  {pielesDepto.nombre.toUpperCase()}
                 </option>
-              ))}
+              ) : (
+                departamentos
+                  .filter((d) => d.codigo !== 'MATERIA_PRIMA')
+                  .map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nombre.toUpperCase()}
+                    </option>
+                  ))
+              )}
             </Select>
           </div>
 

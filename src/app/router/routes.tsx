@@ -29,6 +29,11 @@ const ListadosPendientesPage = lazy(() =>
     default: m.ListadosPendientesPage,
   })),
 );
+const ListadosAlmacenistasPage = lazy(() =>
+  import('@/features/listados/pages/almacenistas/listados-almacenistas-page').then((m) => ({
+    default: m.ListadosAlmacenistasPage,
+  })),
+);
 const ListadosAlmacenPage = lazy(() =>
   import('@/features/listados/pages/almacen/listados-almacen-page').then((m) => ({
     default: m.ListadosAlmacenPage,
@@ -331,6 +336,17 @@ export const routes: RouteObject[] = [
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosPendientesPage />)}
+                  </RequireRole>
+                ),
+              },
+              {
+                path: ROUTES.LISTADOS_ALMACENISTAS,
+                element: (
+                  <RequireRole
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'REGISTRADOR', 'SUPERVISOR', 'VISUALIZADOR']}
+                    fallbackRoute={ROUTES.LISTADOS}
+                  >
+                    {withSuspense(<ListadosAlmacenistasPage />)}
                   </RequireRole>
                 ),
               },

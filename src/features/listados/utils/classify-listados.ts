@@ -33,12 +33,6 @@ export function clasificarListadosPorArea(
   });
 
   items.forEach((item) => {
-    // Si el listado pertenece explícitamente a otro departamento, no entra en materia prima
-    const deptoCodigo = item.departamento?.codigo;
-    if (deptoCodigo && deptoCodigo !== 'MATERIA_PRIMA') {
-      return;
-    }
-
     const area =
       item.lineaProduccion.area ||
       lineasAreaMap.get(item.lineaProduccion.id);

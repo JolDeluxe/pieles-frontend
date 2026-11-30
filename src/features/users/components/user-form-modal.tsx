@@ -228,10 +228,24 @@ export function UserFormModal({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Available lines based on selected department
-  const availableLines: (LineaProduccionSimple & { area?: string })[] = departamentoId
-    ? departamentos.find((d) => d.id === departamentoId)?.lineasProduccion || []
-    : departamentos.flatMap((d) => d.lineasProduccion || []);
+  // Resolver el departamento PIELES como departamento único del sistema
+  const pielesDepto = useMemo(
+    () =>
+      departamentos.find((d) => d.codigo === 'PIELES') ||
+      departamentos.find((d) => d.codigo !== 'MATERIA_PRIMA') ||
+      departamentos[0],
+    [departamentos],
+  );
+
+  // Available lines based on PIELES department (or all non-MP departments)
+  const availableLines: (LineaProduccionSimple & { area?: string })[] = useMemo(() => {
+    if (pielesDepto?.lineasProduccion && pielesDepto.lineasProduccion.length > 0) {
+      return pielesDepto.lineasProduccion;
+    }
+    return departamentos
+      .filter((d) => d.codigo !== 'MATERIA_PRIMA')
+      .flatMap((d) => d.lineasProduccion || []);
+  }, [departamentos, pielesDepto]);
 
   // Available departamentos operativos de Vales based on selected department
   const availableDepartamentosVale: DepartamentoValeCatalogSimple[] = departamentoId
@@ -244,11 +258,16 @@ export function UserFormModal({
   // Sync form values on open / change user
   useEffect(() => {
     if (isOpen) {
+      const targetPielesId = pielesDepto?.id || currentUser?.departamentoId || departamentos[0]?.id;
       if (user) {
         setNombre(user.nombre);
         setPassword('');
         setRolId(user.rol.id);
-        setDepartamentoId(user.departamento?.id);
+        setDepartamentoId(
+          user.departamento?.codigo === 'MATERIA_PRIMA'
+            ? targetPielesId
+            : (user.departamento?.id ?? targetPielesId),
+        );
         if (user.tipoSurtidoAlmacen) {
           const list = user.tipoSurtidoAlmacen.split(',').map((s) => s.trim().toUpperCase());
           if (list.includes('TODOS')) {
@@ -306,7 +325,7 @@ export function UserFormModal({
         const defaultRol = availableRoles.find((r) => r.codigo !== 'SUPER_ADMIN') || availableRoles[0];
         setRolId(defaultRol?.id || 0);
 
-        const defaultDeptoId = currentUser?.departamentoId || departamentos[0]?.id;
+        const defaultDeptoId = pielesDepto?.id || currentUser?.departamentoId || departamentos[0]?.id;
         setDepartamentoId(defaultDeptoId);
 
         if (defaultRol?.codigo === 'ALMACENISTA') {
@@ -556,25 +575,28 @@ export function UserFormModal({
               </Select>
             </div>
 
-            {/* Departamento solo se muestra si el usuario logueado es SUPER_ADMIN */}
+            {/* Departamento fijo en Pieles (no editable a Materia Prima) */}
             {isSuperAdminUser && (
               <div className="space-y-1.5">
                 <Label htmlFor="departamento">Departamento</Label>
                 <Select
                   id="departamento"
-                  value={departamentoId || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setDepartamentoId(val ? Number(val) : undefined);
-                  }}
+                  value={departamentoId || pielesDepto?.id || ''}
+                  onChange={() => {}}
+                  disabled
                   required
                 >
-                  <option value="">Seleccionar departamento...</option>
-                  {departamentos.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.nombre}
-                    </option>
-                  ))}
+                  {pielesDepto ? (
+                    <option value={pielesDepto.id}>{pielesDepto.nombre}</option>
+                  ) : (
+                    departamentos
+                      .filter((d) => d.codigo !== 'MATERIA_PRIMA')
+                      .map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {d.nombre}
+                        </option>
+                      ))
+                  )}
                 </Select>
               </div>
             )}

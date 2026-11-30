@@ -215,3 +215,13 @@ export interface BatchOperarResponse {
   exitosos: Array<{ id: number; numeroListado: string }>;
   fallidos: Array<{ id: number; error: string; numeroListado?: string }>;
 }
+
+// ─── Almacenistas con sus Líneas Asignadas ────────────────────────────────────
+
+export interface AlmacenistaResumenItem {
+  id: number;
+  usuario: string;
+  nombre: string;
+  departamento: DepartamentoSimple;
+  lineasAsignadas: LineaProduccionSimple[];
+}

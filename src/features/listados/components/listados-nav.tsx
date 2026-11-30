@@ -23,6 +23,11 @@ const ALL_TABS: Record<string, TabItem> = {
     label: 'Pendientes',
     to: ROUTES.LISTADOS_PENDIENTES,
   },
+  almacenistas: {
+    id: 'almacenistas',
+    label: 'Por Almacenistas',
+    to: ROUTES.LISTADOS_ALMACENISTAS,
+  },
   administracion: {
     id: 'administracion',
     label: 'Agregar +',
@@ -83,6 +88,9 @@ export function ListadosNav({ className }: { className?: string }) {
     tabIds.push('almacen');
   }
   tabIds.push('pendientes');
+  if (!isAlmacenista) {
+    tabIds.push('almacenistas');
+  }
   if (canAuditar) {
     tabIds.push('auditoria');
   }

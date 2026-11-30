@@ -12,6 +12,7 @@ import type {
   DepartamentosResponse,
   BatchOperarInput,
   BatchOperarResponse,
+  AlmacenistaResumenItem,
 } from '../types/listados.types';
 
 export const listadosApi = {
@@ -134,5 +135,13 @@ export const listadosApi = {
    */
   getDepartamentos: async (): Promise<ApiResponse<DepartamentosResponse>> => {
     return httpClient.get<ApiResponse<DepartamentosResponse>>('/departments');
+  },
+
+  /**
+   * GET /api/v1/listados/almacenistas
+   * Obtiene la lista de almacenistas activos con sus líneas asignadas.
+   */
+  getAlmacenistas: async (): Promise<ApiResponse<AlmacenistaResumenItem[]>> => {
+    return httpClient.get<ApiResponse<AlmacenistaResumenItem[]>>('/listados/almacenistas');
   },
 };

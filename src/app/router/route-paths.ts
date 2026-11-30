@@ -36,6 +36,9 @@ export const ROUTES = {
   /** Submódulo: vista general de pendientes (para todos los roles, editable por ADMIN) */
   LISTADOS_PENDIENTES: '/listados/pendientes',
 
+  /** Submódulo: vista por almacenistas y sus programas pendientes */
+  LISTADOS_ALMACENISTAS: '/listados/almacenistas',
+
   /** Submódulo: auditoría y descuento en ERP (directos e indirectos) */
   LISTADOS_AUDITORIA: '/listados/auditoria',
 
