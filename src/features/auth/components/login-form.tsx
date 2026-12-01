@@ -79,10 +79,9 @@ export function LoginForm({
   // Orden de precedencia por rol solicitado:
   // 1. ADMIN
   // 2. AUDITOR
-  // 3. REGISTRADOR
-  // 4. ALMACENISTA
-  // 5. SUPER_ADMIN (hasta el final)
-  // 6. VISUALIZADOR (incluso abajo de SUPER_ADMIN)
+  // 3. ALMACENISTA
+  // 4. SUPER_ADMIN (hasta el final)
+  // 5. VISUALIZADOR (incluso abajo de SUPER_ADMIN)
   const getRolPriority = (u: UsuarioLoginItem): number => {
     const codigoRol = u.rol?.codigo?.toUpperCase();
     if (
@@ -100,10 +99,8 @@ export function LoginForm({
         return 1;
       case 'AUDITOR':
         return 2;
-      case 'REGISTRADOR':
-        return 3;
       case 'ALMACENISTA':
-        return 4;
+        return 3;
       default:
         return 10;
     }
@@ -137,11 +134,6 @@ export function LoginForm({
         return {
           className: 'text-purple-700 font-semibold',
           style: { color: '#7e22ce' },
-        };
-      case 'REGISTRADOR':
-        return {
-          className: 'text-emerald-700 font-semibold',
-          style: { color: '#047857' },
         };
       case 'ALMACENISTA':
         return {

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Spinner } from '@/components/ui/spinner';
 import { usersApi } from '../api/users-api';
-import { UserStatusBadge, UserRoleBadge, UserSegmentacionBadge } from './user-status-badge';
+import { UserStatusBadge, UserRoleBadge } from './user-status-badge';
 import type { UsuarioItem } from '../types/users.types';
 import { usePermissions } from '@/shared/hooks/use-permissions';
 
@@ -106,14 +106,22 @@ export function UserDetailModal({
         </p>
         {/* User Header Card */}
         <div className="flex items-center gap-4 pb-5 border-b border-border">
-          <div className="w-14 h-14 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-xl shrink-0 border border-marca-primario/20">
-            {user.nombre
-              .split(' ')
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join('')
-              .toUpperCase()}
-          </div>
+          {user.fotoUrl ? (
+            <img
+              src={user.fotoUrl}
+              alt={user.nombre}
+              className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-marca-primario/30 shrink-0 shadow-sm"
+            />
+          ) : (
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-2xl shrink-0 border border-marca-primario/20">
+              {user.nombre
+                .split(' ')
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-3 flex-wrap">
               <h3 className="font-semibold text-text-primary text-lg font-sans">
@@ -157,109 +165,103 @@ export function UserDetailModal({
           </div>
         </div>
 
-        {/* Bloque Especial: Segmentación y Líneas Autorizadas */}
-        <div className="rounded-xl border border-border bg-app-surface p-4 space-y-4 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between pb-3 border-b border-border/60 gap-2">
+        {/* Bloque Especial: Líneas Autorizadas para Almacenistas */}
+        {user.rol?.codigo === 'ALMACENISTA' && (
+          <div className="rounded-xl border border-border bg-app-surface p-4 space-y-4 shadow-xs">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-text-primary">
-                Segmentación Listados
-              </h4>
-              <p className="text-[11px] text-text-muted mt-0.5">
-                Alcance de frentes y materiales de Listados asignados
-              </p>
-            </div>
-            <div>
-              <UserSegmentacionBadge
-                tipoSurtidoAlmacen={user.tipoSurtidoAlmacen}
-                tipoMaterialAuditor={user.tipoMaterialAuditor}
-                rolCodigo={user.rol?.codigo}
-              />
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
+                  <Icon name="precision_manufacturing" size="xs" className="text-text-muted" />
+                  Líneas de Producción Autorizadas
+                </span>
+                <span className="text-[11px] font-medium text-text-muted">
+                  {!user.lineasAsignadas || user.lineasAsignadas.length === 0
+                    ? 'Acceso global (todas)'
+                    : `${user.lineasAsignadas.length} seleccionada(s)`}
+                </span>
+              </div>
+
+              {!user.lineasAsignadas || user.lineasAsignadas.length === 0 ? (
+                <div className="p-3 rounded-lg bg-app-surface-muted/40 border border-border text-xs text-text-secondary">
+                  Acceso sin restricción a <strong>todas las líneas de producción</strong>.
+                </div>
+              ) : (
+                <div className="space-y-3 pt-1">
+                  {(() => {
+                    const lineasBota = user.lineasAsignadas.filter((l) => l.area === 'BOTA' || (!l.area && ['BOTA', 'COMPL. BOTA', 'BOTA LAG', 'BOTA FAC', 'CAJA ESPECIAL'].includes(l.nombre)));
+                    const lineasAccesorios = user.lineasAsignadas.filter((l) => !lineasBota.some((b) => b.id === l.id));
+
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {lineasBota.length > 0 && (
+                          <div className="p-3 rounded-lg bg-app-surface-muted/30 border border-border space-y-2">
+                            <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                                Área BOTA
+                              </span>
+                              <span className="text-[10px] font-mono text-text-muted">
+                                {lineasBota.length}
+                              </span>
+                            </div>
+                            <ul className="space-y-1">
+                              {lineasBota.map((l) => {
+                                const isTitular = l.tipoAsignacion !== 'APOYO';
+                                return (
+                                  <li
+                                    key={l.id}
+                                    className="text-xs font-medium text-text-primary py-0.5 px-1.5 rounded hover:bg-app-surface transition-colors flex items-center gap-1.5"
+                                  >
+                                    {isTitular && (
+                                      <span className="text-marca-primario text-[11px] leading-none shrink-0" title="Línea propia">
+                                        ★
+                                      </span>
+                                    )}
+                                    <span>{l.nombre}</span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+
+                        {lineasAccesorios.length > 0 && (
+                          <div className="p-3 rounded-lg bg-app-surface-muted/30 border border-border space-y-2">
+                            <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
+                                Área ACCESORIOS
+                              </span>
+                              <span className="text-[10px] font-mono text-text-muted">
+                                {lineasAccesorios.length}
+                              </span>
+                            </div>
+                            <ul className="space-y-1">
+                              {lineasAccesorios.map((l) => {
+                                const isTitular = l.tipoAsignacion !== 'APOYO';
+                                return (
+                                  <li
+                                    key={l.id}
+                                    className="text-xs font-medium text-text-primary py-0.5 px-1.5 rounded hover:bg-app-surface transition-colors flex items-center gap-1.5"
+                                  >
+                                    {isTitular && (
+                                      <span className="text-marca-primario text-[11px] leading-none shrink-0" title="Línea propia">
+                                        ★
+                                      </span>
+                                    )}
+                                    <span>{l.nombre}</span>
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
           </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-2.5">
-              <span className="text-xs font-semibold text-text-secondary flex items-center gap-1.5">
-                <Icon name="precision_manufacturing" size="xs" className="text-text-muted" />
-                Líneas de Producción Autorizadas
-              </span>
-              <span className="text-[11px] font-medium text-text-muted">
-                {user.rol?.codigo !== 'ALMACENISTA'
-                  ? 'No aplica'
-                  : !user.lineasAsignadas || user.lineasAsignadas.length === 0
-                  ? 'Acceso global (todas)'
-                  : `${user.lineasAsignadas.length} seleccionada(s)`}
-              </span>
-            </div>
-
-            {user.rol?.codigo !== 'ALMACENISTA' ? (
-              <p className="text-xs text-text-muted italic bg-app-surface-muted/40 p-2.5 rounded-lg border border-border/50">
-                Este rol tiene visibilidad según los permisos asignados.
-              </p>
-            ) : !user.lineasAsignadas || user.lineasAsignadas.length === 0 ? (
-              <div className="p-3 rounded-lg bg-app-surface-muted/40 border border-border text-xs text-text-secondary">
-                Acceso sin restricción a <strong>todas las líneas de producción</strong>.
-              </div>
-            ) : (
-              <div className="space-y-3 pt-1">
-                {(() => {
-                  const lineasBota = user.lineasAsignadas.filter((l) => l.area === 'BOTA' || (!l.area && ['BOTA', 'COMPL. BOTA', 'BOTA LAG', 'BOTA FAC', 'CAJA ESPECIAL'].includes(l.nombre)));
-                  const lineasAccesorios = user.lineasAsignadas.filter((l) => !lineasBota.some((b) => b.id === l.id));
-
-                  return (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {lineasBota.length > 0 && (
-                        <div className="p-3 rounded-lg bg-app-surface-muted/30 border border-border space-y-2">
-                          <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                              Área BOTA
-                            </span>
-                            <span className="text-[10px] font-mono text-text-muted">
-                              {lineasBota.length}
-                            </span>
-                          </div>
-                          <ul className="space-y-1">
-                            {lineasBota.map((l) => (
-                              <li
-                                key={l.id}
-                                className="text-xs font-medium text-text-primary py-0.5 px-1.5 rounded hover:bg-app-surface transition-colors"
-                              >
-                                {l.nombre}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {lineasAccesorios.length > 0 && (
-                        <div className="p-3 rounded-lg bg-app-surface-muted/30 border border-border space-y-2">
-                          <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary">
-                              Área ACCESORIOS
-                            </span>
-                            <span className="text-[10px] font-mono text-text-muted">
-                              {lineasAccesorios.length}
-                            </span>
-                          </div>
-                          <ul className="space-y-1">
-                            {lineasAccesorios.map((l) => (
-                              <li
-                                key={l.id}
-                                className="text-xs font-medium text-text-primary py-0.5 px-1.5 rounded hover:bg-app-surface transition-colors"
-                              >
-                                {l.nombre}
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
-          </div>
-        </div>
+        )}
 
         {/* Credentials & Password Reveal Section */}
         {canSeePassword && user.rol?.codigo !== 'SUPER_ADMIN' && (

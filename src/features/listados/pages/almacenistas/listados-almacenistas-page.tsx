@@ -25,7 +25,7 @@ export function ListadosAlmacenistasPage(): ReactNode {
     entregandoIds,
     descontandoIds,
   } = useListados({
-    fixedEstado: 'PENDIENTE,EN_PROCESO,SEPARADO',
+    fixedEstado: 'PENDIENTE,SEPARADO',
     modoGlobal: true,
     customLimit: 1000,
   });

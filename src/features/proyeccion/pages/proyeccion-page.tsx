@@ -68,7 +68,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
     entregandoIds: entregandoListadosIds,
     descontandoIds: descontandoListadosIds,
   } = useListados({
-    fixedEstado: 'PENDIENTE,EN_PROCESO,SEPARADO,ENTREGADO_A_PRODUCCION',
+    fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     modoGlobal: true,
     customLimit: 1000,
   });
@@ -490,6 +490,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
               isLoading={isLoadingListados}
               allowSelection={false}
               hideActions={true}
+              compact={Math.max(listadosBota.length, listadosAccesorios.length) > 18}
               highlightedListadoId={highlightedListadosIds}
               entregandoListadoId={entregandoListadosIds}
               descontandoListadoId={descontandoListadosIds}

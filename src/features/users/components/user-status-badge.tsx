@@ -1,8 +1,6 @@
 import { type ReactNode } from 'react';
 import type {
   EstadoUsuario,
-  TipoSurtidoAlmacen,
-  TipoMaterialAuditor,
   AreaValeAuth,
   DepartamentoValeCatalogSimple,
 } from '../types/users.types';
@@ -45,10 +43,6 @@ const ROL_CONFIG: Record<string, { label: string; badgeClass: string }> = {
     label: 'Auditor',
     badgeClass: 'bg-purple-500/10 text-purple-800 dark:text-purple-300 border-purple-500/25',
   },
-  REGISTRADOR: {
-    label: 'Registrador',
-    badgeClass: 'bg-teal-500/10 text-teal-800 dark:text-teal-300 border-teal-500/25',
-  },
   VISUALIZADOR: {
     label: 'Visualizador',
     badgeClass: 'bg-indigo-500/10 text-indigo-800 dark:text-indigo-300 border-indigo-500/25',
@@ -70,81 +64,53 @@ export function UserRoleBadge({ rolCodigo }: { rolCodigo?: string }): ReactNode 
     </span>
   );
 }
-export function UserSegmentacionBadge({
-  tipoSurtidoAlmacen,
-  tipoMaterialAuditor,
+
+export function UserLineasBadge({
+  lineasAsignadas,
   rolCodigo,
+  maxVisible = 2,
 }: {
-  tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
-  tipoMaterialAuditor?: TipoMaterialAuditor | null;
+  lineasAsignadas?: { id: number; nombre: string; area?: string | null }[] | null;
   rolCodigo?: string;
+  maxVisible?: number;
 }): ReactNode {
-  const code = (rolCodigo || '').toUpperCase();
-
-  const getCleanLabels = (): string[] => {
-    if (code === 'ALMACENISTA' && tipoSurtidoAlmacen) {
-      const raw = tipoSurtidoAlmacen.trim().toUpperCase();
-      if (raw === 'TODOS') return ['Directos', 'Indirectos', 'Bolsas'];
-      return raw
-        .split(',')
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean)
-        .map((seg) => {
-          if (seg === 'DIRECTOS') return 'Directos';
-          if (seg === 'INDIRECTOS') return 'Indirectos';
-          if (seg === 'BOLSAS') return 'Bolsas';
-          return seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase();
-        });
-    }
-
-    if (code === 'AUDITOR' && tipoMaterialAuditor) {
-      const raw = tipoMaterialAuditor.trim().toUpperCase();
-      if (raw === 'TODOS') return ['Directos', 'Indirectos', 'Bolsas'];
-      return raw
-        .split(',')
-        .map((s) => s.trim().toUpperCase())
-        .filter(Boolean)
-        .map((seg) => {
-          if (seg === 'DIRECTOS') return 'Directos';
-          if (seg === 'INDIRECTOS') return 'Indirectos';
-          if (seg === 'BOLSAS') return 'Bolsas';
-          return seg.charAt(0).toUpperCase() + seg.slice(1).toLowerCase();
-        });
-    }
-
-    if (code === 'SUPER_ADMIN' || code === 'ADMIN') {
-      return ['Acceso Total'];
-    }
-
-    if (code === 'VISUALIZADOR') {
-      return ['Solo Lectura'];
-    }
-
-    if (code === 'REGISTRADOR') {
-      return ['Captura y Registro'];
-    }
-
-    return [];
-  };
-
-  const labels = getCleanLabels();
-
-  if (labels.length === 0) {
+  if (rolCodigo !== 'ALMACENISTA') {
     return <span className="text-text-muted text-xs">—</span>;
   }
 
+  if (!lineasAsignadas || lineasAsignadas.length === 0) {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25">
+        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+        Todas las líneas
+      </span>
+    );
+  }
+
+  const count = lineasAsignadas.length;
+  const visible = lineasAsignadas.slice(0, maxVisible);
+  const remaining = count - maxVisible;
+  const allNames = lineasAsignadas.map((l) => l.nombre).join(', ');
+
   return (
-    <ul className="space-y-0.5 py-1 text-xs">
-      {labels.map((lbl) => (
-        <li
-          key={lbl}
-          className="flex items-center gap-1.5 text-text-primary font-medium leading-tight"
+    <div className="flex flex-wrap items-center gap-1 py-0.5" title={allNames}>
+      {visible.map((l) => (
+        <span
+          key={l.id}
+          className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-app-surface-muted/80 text-text-primary border border-border/80 whitespace-nowrap"
         >
-          <span className="w-1 h-1 rounded-full bg-text-muted shrink-0" />
-          <span>{lbl}</span>
-        </li>
+          {l.nombre}
+        </span>
       ))}
-    </ul>
+      {remaining > 0 && (
+        <span
+          className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-semibold bg-brand-primary/10 text-brand-primary border border-brand-primary/20 cursor-help"
+          title={`+${remaining} líneas adicionales: ${lineasAsignadas.slice(maxVisible).map((l) => l.nombre).join(', ')}`}
+        >
+          +{remaining} más
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -170,10 +136,6 @@ export function UserValesBadge({
 
     if (code === 'AUDITOR') {
       return ['Auditoría / Descuento'];
-    }
-
-    if (code === 'REGISTRADOR') {
-      return ['Registro de Vales'];
     }
 
     if (code === 'VISUALIZADOR') {

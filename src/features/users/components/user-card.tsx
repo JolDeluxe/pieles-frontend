@@ -4,7 +4,6 @@ import { Icon } from '@/components/ui/icon';
 import {
   UserStatusBadge,
   UserRoleBadge,
-  UserSegmentacionBadge,
 } from './user-status-badge';
 import type { UsuarioItem } from '../types/users.types';
 import { usePermissions } from '@/shared/hooks/use-permissions';
@@ -41,14 +40,22 @@ export function UserCard({
       {/* Top Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-sm">
-            {user.nombre
-              .split(' ')
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join('')
-              .toUpperCase()}
-          </div>
+          {user.fotoUrl ? (
+            <img
+              src={user.fotoUrl}
+              alt={user.nombre}
+              className="w-12 h-12 rounded-full object-cover border-2 border-marca-primario/25 shrink-0 shadow-xs"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-base shrink-0 border border-marca-primario/15">
+              {user.nombre
+                .split(' ')
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+            </div>
+          )}
           <div>
             <h4 className="font-semibold text-sm text-text-primary font-sans leading-tight">
               {user.nombre}
@@ -76,44 +83,40 @@ export function UserCard({
         </div>
       </div>
 
-      {/* Segmentación Operativa y Líneas */}
-      <div className="text-xs pt-2 border-t border-border/40 space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-text-muted text-[10px] uppercase font-bold tracking-wider">
-            Listados
+      {/* Líneas Asignadas */}
+      {user.rol?.codigo === 'ALMACENISTA' && (
+        <div className="text-xs pt-2 border-t border-border/40">
+          <span className="text-text-muted block text-[10px] uppercase font-bold tracking-wider mb-1">
+            Líneas Asignadas
           </span>
-          <UserSegmentacionBadge
-            tipoSurtidoAlmacen={user.tipoSurtidoAlmacen}
-            tipoMaterialAuditor={user.tipoMaterialAuditor}
-            rolCodigo={user.rol.codigo}
-          />
-        </div>
-
-        {user.rol?.codigo === 'ALMACENISTA' && (
-          <div className="pt-1">
-            <span className="text-text-muted block text-[10px] uppercase font-bold tracking-wider mb-1">
-              Líneas Asignadas
+          {!user.lineasAsignadas || user.lineasAsignadas.length === 0 ? (
+            <span className="text-xs text-text-secondary font-medium">
+              Todas las líneas
             </span>
-            {!user.lineasAsignadas || user.lineasAsignadas.length === 0 ? (
-              <span className="text-xs text-text-secondary font-medium">
-                Todas las líneas
-              </span>
-            ) : (
-              <ul className="space-y-0.5 text-xs">
-                {user.lineasAsignadas.map((l) => (
+          ) : (
+            <ul className="space-y-0.5 text-xs">
+              {user.lineasAsignadas.map((l) => {
+                const isTitular = l.tipoAsignacion !== 'APOYO';
+                return (
                   <li
                     key={l.id}
-                    className="flex items-center gap-1.5 text-text-primary font-medium"
+                    className="flex items-center gap-1.5 font-medium text-text-primary"
                   >
-                    <span className="w-1 h-1 rounded-full bg-text-muted shrink-0" />
+                    {isTitular ? (
+                      <span className="text-marca-primario text-[11px] leading-none shrink-0" title="Línea propia">
+                        ★
+                      </span>
+                    ) : (
+                      <span className="w-1 h-1 rounded-full bg-text-muted shrink-0 mx-0.5" />
+                    )}
                     <span>{l.nombre}</span>
                   </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </div>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
 
       {/* Action Buttons */}
       <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-border">

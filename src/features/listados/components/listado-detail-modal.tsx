@@ -22,6 +22,7 @@ export interface ListadoDetailModalProps {
   onRequestCancelar?: (listado: ListadoItem) => void;
   onListadoUpdated?: (listado: ListadoItem, meta?: { accion?: 'separar' | 'entregar' | 'descontar'; tipoFrente?: TipoFrenteMaterial }) => void;
   allowSeparar?: boolean;
+  allowOperar?: boolean;
 }
 
 /**
@@ -90,6 +91,7 @@ export function ListadoDetailModal({
   onRequestCancelar: _onRequestCancelar,
   onListadoUpdated,
   allowSeparar = true,
+  allowOperar = true,
 }: ListadoDetailModalProps): ReactNode {
   const { user, can } = usePermissions();
 
@@ -151,10 +153,10 @@ export function ListadoDetailModal({
 
   const data = detalle ?? listado;
 
-  const canSeparar = Boolean(allowSeparar) && can(PERMISOS.LISTADO_SEPARAR);
-  const canEntregar = can(PERMISOS.LISTADO_ENTREGAR);
-  const canRetroceder = can(PERMISOS.LISTADO_RETROCEDER);
-  const canDescontar = can(PERMISOS.LISTADO_DESCONTAR);
+  const canSeparar = Boolean(allowOperar) && Boolean(allowSeparar) && can(PERMISOS.LISTADO_SEPARAR);
+  const canEntregar = Boolean(allowOperar) && can(PERMISOS.LISTADO_ENTREGAR);
+  const canRetroceder = Boolean(allowOperar) && can(PERMISOS.LISTADO_RETROCEDER);
+  const canDescontar = Boolean(allowOperar) && can(PERMISOS.LISTADO_DESCONTAR);
 
   const handleSepararFrente = async (tipoFrente: TipoFrenteMaterial) => {
     setOperatingFrente(tipoFrente);

@@ -52,10 +52,10 @@ export function ListadoAccionModal({
   };
 
   const modalTitle = isSeparar
-    ? 'Confirmar Separación'
+    ? 'Confirmar Entrega Afectada'
     : isDescontar
     ? 'Confirmar Descuento en Sistema'
-    : 'Confirmar Entrega';
+    : 'Confirmar Regreso de Material';
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} className="max-w-md">

@@ -49,7 +49,7 @@ export function ListadosAlmacenPage(): ReactNode {
     setPage,
     highlightedIds,
     entregandoIds,
-  } = useListados({ fixedEstado: 'PENDIENTE,EN_PROCESO' });
+  } = useListados({ fixedEstado: 'PENDIENTE,SEPARADO' });
 
   const { todasLasLineas } = useLineasProduccion();
 
@@ -616,7 +616,7 @@ export function ListadosAlmacenPage(): ReactNode {
                       });
                     }}
                   >
-                    Entregar ({botaEligibles.canEntregarCount})
+                    Regreso de Material ({botaEligibles.canEntregarCount})
                   </Button>
                 )}
               </div>
@@ -674,7 +674,7 @@ export function ListadosAlmacenPage(): ReactNode {
                       });
                     }}
                   >
-                    Entregar ({accesoriosEligibles.canEntregarCount})
+                    Regreso de Material ({accesoriosEligibles.canEntregarCount})
                   </Button>
                 )}
               </div>

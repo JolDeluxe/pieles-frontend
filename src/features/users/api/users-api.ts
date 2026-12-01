@@ -59,4 +59,14 @@ export const usersApi = {
   getCatalogs: async (): Promise<ApiResponse<UserCatalogs>> => {
     return httpClient.get<ApiResponse<UserCatalogs>>('/users/catalogs');
   },
+
+  uploadAvatar: async (id: number, file: File): Promise<ApiResponse<UsuarioItem>> => {
+    const formData = new FormData();
+    formData.append('foto', file);
+    return httpClient.post<ApiResponse<UsuarioItem>>(`/users/${id}/foto`, formData);
+  },
+
+  deleteAvatar: async (id: number): Promise<ApiResponse<UsuarioItem>> => {
+    return httpClient.delete<ApiResponse<UsuarioItem>>(`/users/${id}/foto`);
+  },
 };

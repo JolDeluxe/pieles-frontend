@@ -39,11 +39,6 @@ const ListadosAlmacenPage = lazy(() =>
     default: m.ListadosAlmacenPage,
   })),
 );
-const ListadosAuditoriaPage = lazy(() =>
-  import('@/features/listados/pages/auditoria/listados-auditoria-page').then((m) => ({
-    default: m.ListadosAuditoriaPage,
-  })),
-);
 const ListadosHistorialPage = lazy(() =>
   import('@/features/listados/pages/historial/listados-historial-page').then((m) => ({
     default: m.ListadosHistorialPage,
@@ -129,8 +124,7 @@ function withSuspense(component: ReactNode): ReactNode {
 
 /**
  * Componente de redirección de índice para el módulo Listados.
- * - Si es REGISTRADOR, va a /listados/administracion.
- * - Si es AUDITOR (sin crear/editar), va directamente a /listados/auditoria.
+ * - Si es AUDITOR, va directamente a /listados/administracion.
  * - Si es ALMACENISTA, va directamente a su tablero operativo /listados/almacen.
  * - Si cuenta con capacidades administrativas de listado, se dirige a /listados/administracion.
  * - En caso contrario, va a la vista general /listados/pendientes.
@@ -144,12 +138,8 @@ function ListadosIndexRedirect() {
     return <Navigate to={ROUTES.LISTADOS_PENDIENTES} replace />;
   }
 
-  if (rol === 'REGISTRADOR') {
-    return <Navigate to={ROUTES.LISTADOS_ADMINISTRACION} replace />;
-  }
-
   if (rol === 'AUDITOR') {
-    return <Navigate to={ROUTES.LISTADOS_AUDITORIA} replace />;
+    return <Navigate to={ROUTES.LISTADOS_ADMINISTRACION} replace />;
   }
 
   if (rol === 'ALMACENISTA') {
@@ -320,6 +310,7 @@ export const routes: RouteObject[] = [
                       PERMISOS.LISTADO_CREAR,
                       PERMISOS.LISTADO_EDITAR,
                       PERMISOS.LISTADO_CANCELAR,
+                      PERMISOS.LISTADO_DESCONTAR,
                       PERMISOS.USUARIO_VER,
                     ]}
                     fallbackRoute={ROUTES.LISTADOS}
@@ -332,7 +323,7 @@ export const routes: RouteObject[] = [
                 path: ROUTES.LISTADOS_PENDIENTES,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'REGISTRADOR', 'SUPERVISOR', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'SUPERVISOR', 'VISUALIZADOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosPendientesPage />)}
@@ -343,7 +334,7 @@ export const routes: RouteObject[] = [
                 path: ROUTES.LISTADOS_ALMACENISTAS,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'REGISTRADOR', 'SUPERVISOR', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'SUPERVISOR', 'VISUALIZADOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosAlmacenistasPage />)}
@@ -363,20 +354,13 @@ export const routes: RouteObject[] = [
               },
               {
                 path: ROUTES.LISTADOS_AUDITORIA,
-                element: (
-                  <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'AUDITOR', 'VISUALIZADOR']}
-                    fallbackRoute={ROUTES.LISTADOS}
-                  >
-                    {withSuspense(<ListadosAuditoriaPage />)}
-                  </RequireRole>
-                ),
+                element: <Navigate to={ROUTES.LISTADOS_ADMINISTRACION} replace />,
               },
               {
                 path: ROUTES.LISTADOS_HISTORIAL,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'REGISTRADOR', 'AUDITOR', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'AUDITOR', 'VISUALIZADOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosHistorialPage />)}

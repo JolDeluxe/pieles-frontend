@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/icon';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils/cn';
 import type {
   ListadoItem,
   EstadoFrenteMaterial,
@@ -56,6 +57,7 @@ interface ListadosParalelaTableProps {
   headerRight?: ReactNode;
   disableSemaforo?: boolean;
   showDescontadoInLegend?: boolean;
+  compact?: boolean;
   pagination?: {
     currentPage: number;
     totalPages: number;
@@ -108,10 +110,12 @@ function IndicadorProgresoFrente({
   estado,
   label,
   isCancelado,
+  compact = false,
 }: {
   estado?: EstadoFrenteMaterial;
   label?: string;
   isCancelado?: boolean;
+  compact?: boolean;
 }): ReactNode {
   if (isCancelado || (estado as string) === 'CANCELADO') {
     return (
@@ -119,7 +123,7 @@ function IndicadorProgresoFrente({
         className="inline-flex items-center justify-center select-none"
         title={`${label ? `${label}: ` : ''}Cancelado`}
       >
-        <Icon name="close" size="16px" weight={700} className="text-danger shrink-0" />
+        <Icon name="close" size={compact ? '13px' : '16px'} weight={700} className="text-danger shrink-0" />
       </span>
     );
   }
@@ -135,12 +139,15 @@ function IndicadorProgresoFrente({
   if (estado === 'DESCONTADO') {
     return (
       <span
-        className="inline-flex items-center justify-center gap-1.5 select-none"
+        className={cn(
+          "inline-flex items-center justify-center select-none",
+          compact ? "gap-1" : "gap-1.5"
+        )}
         title={`${label ? `${label}: ` : ''}Entrega Afectada + Regreso de Material + Descontado de Sistema`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
-        <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
-        <Icon name="done_all" size="18px" weight={800} className="text-purple-600 shrink-0" />
+        <Icon name="check" size={compact ? '13px' : '16px'} weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size={compact ? '13px' : '16px'} weight={800} className="text-emerald-600 shrink-0" />
+        <Icon name="done_all" size={compact ? '14px' : '18px'} weight={800} className="text-purple-600 shrink-0" />
       </span>
     );
   }
@@ -148,11 +155,14 @@ function IndicadorProgresoFrente({
   if (estado === 'ENTREGADO') {
     return (
       <span
-        className="inline-flex items-center justify-center gap-1.5 select-none"
+        className={cn(
+          "inline-flex items-center justify-center select-none",
+          compact ? "gap-1" : "gap-1.5"
+        )}
         title={`${label ? `${label}: ` : ''}Entrega Afectada + Regreso de Material`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
-        <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
+        <Icon name="check" size={compact ? '13px' : '16px'} weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size={compact ? '13px' : '16px'} weight={800} className="text-emerald-600 shrink-0" />
       </span>
     );
   }
@@ -163,7 +173,7 @@ function IndicadorProgresoFrente({
         className="inline-flex items-center justify-center select-none"
         title={`${label ? `${label}: ` : ''}Entrega Afectada`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size={compact ? '13px' : '16px'} weight={800} className="text-orange-500 shrink-0" />
       </span>
     );
   }
@@ -174,7 +184,7 @@ function IndicadorProgresoFrente({
       className="inline-flex items-center justify-center select-none"
       title={`${label ? `${label}: ` : ''}Pendiente`}
     >
-      <Icon name="more_horiz" size="18px" className="text-text-muted/70 shrink-0" />
+      <Icon name="more_horiz" size={compact ? '14px' : '18px'} className="text-text-muted/70 shrink-0" />
     </span>
   );
 }
@@ -512,6 +522,7 @@ export function ListadosPendientesParalelaTable({
   headerRight,
   disableSemaforo = false,
   showDescontadoInLegend = false,
+  compact = false,
   pagination,
 }: ListadosParalelaTableProps): ReactNode {
   // Ordenamiento independiente por Orden de Línea, Fecha Requerida y Número de Listado
@@ -644,25 +655,28 @@ export function ListadosPendientesParalelaTable({
   }
 
   return (
-    <div className="w-full space-y-4">
+    <div className={cn("w-full", compact ? "space-y-1.5" : "space-y-4")}>
       {/* ─── Barra Superior de Leyenda de Progreso (Discreta y compacta) ────────── */}
-      <div className="py-1.5 px-3 bg-app-surface/90 border border-border/80 rounded-lg shadow-2xs flex items-center justify-between text-xs text-text-muted gap-3 flex-wrap">
-        <div className="flex items-center gap-3 sm:gap-5 flex-wrap">
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="more_horiz" size="18px" className="text-text-muted/70 shrink-0" />
+      <div className={cn(
+        "bg-app-surface/90 border border-border/80 rounded-lg shadow-2xs flex items-center justify-between text-text-muted gap-2 flex-wrap",
+        compact ? "py-1 px-2.5 text-[11px]" : "py-1.5 px-3 text-xs gap-3"
+      )}>
+        <div className={cn("flex items-center flex-wrap", compact ? "gap-2.5 sm:gap-4" : "gap-3 sm:gap-5")}>
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="more_horiz" size={compact ? "14px" : "18px"} className="text-text-muted/70 shrink-0" />
             <span className="text-text-secondary font-semibold">Pendiente</span>
           </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="check" size={compact ? "13px" : "16px"} weight={800} className="text-orange-500 shrink-0" />
             <span className="text-text-secondary font-semibold">Entrega Afectada</span>
           </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="check" size={compact ? "13px" : "16px"} weight={800} className="text-emerald-600 shrink-0" />
             <span className="text-text-secondary font-semibold">Regreso de Material</span>
           </span>
           {showDescontadoInLegend && (
-            <span className="flex items-center gap-1.5 font-medium">
-              <Icon name="done_all" size="18px" weight={800} className="text-purple-600 shrink-0" />
+            <span className="flex items-center gap-1 font-medium">
+              <Icon name="done_all" size={compact ? "14px" : "18px"} weight={800} className="text-purple-600 shrink-0" />
               <span className="text-text-secondary font-semibold">Descontado de Sistema</span>
             </span>
           )}
@@ -673,7 +687,7 @@ export function ListadosPendientesParalelaTable({
       {/* ─── Tabla Unificada Fluida (BOTA a la Izquierda | ACCESORIOS a la Derecha) ──── */}
       <div className="bg-app-surface border border-border rounded-xl shadow-2xs overflow-hidden w-full">
         <div ref={scrollContainerRef} className="overflow-x-auto w-full custom-scrollbar">
-          <div className="w-full min-w-[1040px] grid grid-cols-2 divide-x divide-border items-stretch">
+          <div className={cn("w-full grid grid-cols-2 divide-x divide-border items-stretch", compact ? "min-w-[880px]" : "min-w-[1040px]")}>
             {/* ================================================================= */}
             {/* LADO IZQUIERDO: BOTA                                              */}
             {/* ================================================================= */}
@@ -681,8 +695,14 @@ export function ListadosPendientesParalelaTable({
               isBotaDisabled ? 'opacity-35 pointer-events-none select-none grayscale-[0.6]' : ''
             }`}>
               {/* Encabezado BOTA centrado */}
-              <div className="py-2.5 sm:py-3.5 px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center">
-                <span className="font-black text-brand-primary tracking-widest text-sm sm:text-base md:text-lg uppercase">
+              <div className={cn(
+                "px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
+                compact ? "py-1" : "py-2.5 sm:py-3.5"
+              )}>
+                <span className={cn(
+                  "font-black text-brand-primary tracking-widest uppercase",
+                  compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg"
+                )}>
                   BOTA
                 </span>
               </div>
@@ -690,17 +710,20 @@ export function ListadosPendientesParalelaTable({
               <table className="w-full table-fixed border-collapse text-left bg-app-surface">
                 {renderColGroup(allowSelection, hideActions)}
                 <thead>
-                  <tr className="border-b border-border bg-app-surface text-text-secondary text-xs sm:text-sm font-bold uppercase tracking-wider">
+                  <tr className={cn(
+                    "border-b border-border bg-app-surface text-text-secondary font-bold uppercase tracking-wider",
+                    compact ? "text-[10px] sm:text-[11px]" : "text-xs sm:text-sm"
+                  )}>
                     {allowSelection && (
-                      <th className="py-2.5 sm:py-3 px-1 text-center" aria-label="Selección de listados"></th>
+                      <th className={cn("px-1 text-center", compact ? "py-1" : "py-2.5 sm:py-3")} aria-label="Selección de listados"></th>
                     )}
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 whitespace-nowrap">LINEA / MAQ</th>
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 truncate">LISTA</th>
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 text-right whitespace-nowrap">FECHA</th>
-                    <th className="py-2.5 sm:py-3 px-1 text-center whitespace-nowrap" title="Estado del Programa">
+                    <th className={cn("px-2 whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>LINEA / MAQ</th>
+                    <th className={cn("px-2 truncate", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>LISTA</th>
+                    <th className={cn("px-2 text-right whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>FECHA</th>
+                    <th className={cn("px-1 text-center whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3")} title="Estado del Programa">
                       ESTADO
                     </th>
-                    {!hideActions && <th className="py-2.5 sm:py-3 px-1 text-center"></th>}
+                    {!hideActions && <th className={cn("px-1 text-center", compact ? "py-1" : "py-2.5 sm:py-3")}></th>}
                   </tr>
                 </thead>
                 <tbody className="bg-app-surface">
@@ -739,13 +762,15 @@ export function ListadosPendientesParalelaTable({
                       return (
                         <Fragment key={`bota-row-fragment-${bota.id}`}>
                           {isNewGroup && (
-                            <tr key={`bota-separator-${bota.id}`} className="bg-slate-100/70 border-y border-border/80 h-3 select-none pointer-events-none" aria-hidden="true">
+                            <tr key={`bota-separator-${bota.id}`} className={cn("bg-slate-200/60 dark:bg-slate-800/60 border-y border-border/80 select-none pointer-events-none", compact ? "h-1" : "h-3")} aria-hidden="true">
                               <td colSpan={allowSelection ? 6 : 5} className="p-0"></td>
                             </tr>
                           )}
                           <tr
                             key={`bota-${bota.id}`}
-                            className={`transition-colors h-9 sm:h-10 md:h-11 ${
+                            className={cn(
+                              "transition-colors",
+                              compact ? "h-6 sm:h-[26px]" : "h-9 sm:h-10 md:h-11",
                               isDescontando
                                 ? 'animate-descontar-success'
                                 : isEntregando
@@ -756,12 +781,20 @@ export function ListadosPendientesParalelaTable({
                                 ? 'bg-red-500/15 hover:bg-red-500/25 border-l-4 border-l-red-600'
                                 : semaforo === 'AMARILLO'
                                 ? 'bg-amber-500/15 hover:bg-amber-500/25 border-l-4 border-l-amber-500'
-                                : 'bg-app-surface hover:bg-app-surface-muted/60'
-                            } ${idx > 0 && !isNewGroup ? 'border-t border-border/60' : ''}`}
+                                : 'hover:bg-app-surface-muted/60 bg-app-surface',
+                              idx > 0 && !isNewGroup ? 'border-t border-border/60' : ''
+                            )}
                           >
                             {/* Checkbox de selección individual */}
                             {allowSelection && (
-                              <td className="px-1 text-center whitespace-nowrap py-1 sm:py-1.5">
+                              <td className={cn(
+                                "px-1 text-center whitespace-nowrap py-0.5",
+                                semaforo === 'ROJO'
+                                  ? 'border-l-4 border-l-red-600'
+                                  : semaforo === 'AMARILLO'
+                                  ? 'border-l-4 border-l-amber-500'
+                                  : 'border-l-4 border-l-transparent'
+                              )}>
                                 {!isItemOperable || isItemOperable(bota) ? (
                                   <input
                                     type="checkbox"
@@ -778,13 +811,22 @@ export function ListadosPendientesParalelaTable({
                             {/* LINEA / MAQ visible en TODAS las filas */}
                             <td
                               title={bota.lineaProduccion.nombre.toUpperCase()}
-                              className={`px-2 sm:px-2.5 truncate text-xs sm:text-[13px] md:text-sm py-1 sm:py-1.5 font-bold ${
+                              className={cn(
+                                "px-2 truncate font-bold leading-tight",
+                                !allowSelection && (
+                                  semaforo === 'ROJO'
+                                    ? 'border-l-4 border-l-red-600'
+                                    : semaforo === 'AMARILLO'
+                                    ? 'border-l-4 border-l-amber-500'
+                                    : 'border-l-4 border-l-transparent'
+                                ),
+                                compact ? "text-[11px] py-0.5" : "text-xs sm:text-[13px] md:text-sm py-1 sm:py-1.5 sm:px-2.5",
                                 semaforo === 'ROJO'
                                   ? 'text-red-900 dark:text-red-200'
                                   : semaforo === 'AMARILLO'
                                   ? 'text-amber-900 dark:text-amber-200'
                                   : 'text-text-primary'
-                              }`}
+                              )}
                             >
                               {bota.lineaProduccion.nombre.toUpperCase()}
                             </td>
@@ -792,33 +834,38 @@ export function ListadosPendientesParalelaTable({
                             {/* LISTA con truncate (...) y tooltip */}
                             <td
                               title={bota.numeroListado}
-                              className={`px-2 sm:px-2.5 truncate font-mono font-bold text-xs sm:text-sm md:text-[15px] ${
+                              className={cn(
+                                "px-2 truncate font-mono font-bold leading-tight",
+                                compact ? "text-xs sm:text-[13px] py-0.5" : "text-xs sm:text-sm md:text-[15px] sm:px-2.5",
                                 semaforo === 'ROJO'
                                   ? 'text-red-950 dark:text-red-100 font-black'
                                   : semaforo === 'AMARILLO'
                                   ? 'text-amber-950 dark:text-amber-100 font-black'
-                                  : 'text-text-primary'
-                              } ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                                  : 'text-text-primary',
+                                !compact && isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : !compact ? 'py-1 sm:py-1.5' : ''
+                              )}
                             >
                               {bota.numeroListado}
                             </td>
 
                             {/* FECHA a la derecha con semáforo */}
                             <td
-                              className={`px-2 sm:px-2.5 text-right whitespace-nowrap text-[11px] sm:text-xs md:text-[13px] font-bold ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                              className={cn(
+                                "px-2 text-right whitespace-nowrap font-medium leading-tight",
+                                compact ? "text-[10px] sm:text-[11px] py-0.5" : "text-[11px] sm:text-xs md:text-[13px] sm:px-2.5",
+                                !compact && isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : !compact ? 'py-1 sm:py-1.5' : ''
+                              )}
                             >
                               <span
-                                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm ${
+                                className={cn(
+                                  "inline-flex items-center",
+                                  compact ? "gap-1 px-1 py-0 rounded-xs" : "gap-1.5 px-1.5 py-0.5 rounded-sm",
                                   semaforo === 'ROJO'
                                     ? 'text-red-700 dark:text-red-300 font-black'
                                     : semaforo === 'AMARILLO'
                                     ? 'text-amber-700 dark:text-amber-300 font-black'
                                     : 'text-text-secondary font-medium'
-                                }`}
+                                )}
                                 title={
                                   semaforo === 'ROJO'
                                     ? `Excedido de tolerancia (${bota.lineaProduccion.diasTolerancia ?? 3} días sin descontar)`
@@ -828,10 +875,10 @@ export function ListadosPendientesParalelaTable({
                                 }
                               >
                                 {semaforo === 'ROJO' && (
-                                  <span className="w-2 h-2 rounded-full bg-red-600 shrink-0 shadow-xs animate-pulse" />
+                                  <span className={cn("rounded-full bg-red-600 shrink-0 shadow-xs animate-pulse", compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
                                 )}
                                 {semaforo === 'AMARILLO' && (
-                                  <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 shadow-xs" />
+                                  <span className={cn("rounded-full bg-amber-500 shrink-0 shadow-xs", compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
                                 )}
                                 {formatFecha(bota.fechaRequerida)}
                               </span>
@@ -839,20 +886,22 @@ export function ListadosPendientesParalelaTable({
 
                             {/* Indicador único de Estado del Programa */}
                             <td
-                              className={`px-1 text-center whitespace-nowrap ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                              className={cn(
+                                "px-1 text-center whitespace-nowrap leading-none",
+                                compact ? "py-0.5" : isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
+                              )}
                             >
                               <IndicadorProgresoFrente
                                 estado={estadoPrograma as EstadoFrenteMaterial}
                                 label={bota.numeroListado}
                                 isCancelado={bota.estado === 'CANCELADO'}
+                                compact={compact}
                               />
                             </td>
 
                             {/* Acciones */}
                             {!hideActions && (
-                              <td className="px-1 text-center whitespace-nowrap py-1 sm:py-1.5">
+                              <td className="px-1 text-center whitespace-nowrap py-0.5">
                                 <MenuAccionesFila row={bota} acciones={acciones} />
                               </td>
                             )}
@@ -881,8 +930,14 @@ export function ListadosPendientesParalelaTable({
               isAccesoriosDisabled ? 'opacity-35 pointer-events-none select-none grayscale-[0.6]' : ''
             }`}>
               {/* Encabezado ACCESORIOS centrado */}
-              <div className="py-2.5 sm:py-3.5 px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center">
-                <span className="font-extrabold text-brand-secondary tracking-widest text-sm sm:text-base md:text-lg uppercase">
+              <div className={cn(
+                "px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
+                compact ? "py-1" : "py-2.5 sm:py-3.5"
+              )}>
+                <span className={cn(
+                  "font-extrabold text-brand-secondary tracking-widest uppercase",
+                  compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg"
+                )}>
                   ACCESORIOS
                 </span>
               </div>
@@ -890,17 +945,20 @@ export function ListadosPendientesParalelaTable({
               <table className="w-full table-fixed border-collapse text-left bg-app-surface">
                 {renderColGroup(allowSelection, hideActions)}
                 <thead>
-                  <tr className="border-b border-border bg-app-surface text-text-secondary text-xs sm:text-sm font-bold uppercase tracking-wider">
+                  <tr className={cn(
+                    "border-b border-border bg-app-surface text-text-secondary font-bold uppercase tracking-wider",
+                    compact ? "text-[10px] sm:text-[11px]" : "text-xs sm:text-sm"
+                  )}>
                     {allowSelection && (
-                      <th className="py-2.5 sm:py-3 px-1 text-center" aria-label="Selección de listados"></th>
+                      <th className={cn("px-1 text-center", compact ? "py-1" : "py-2.5 sm:py-3")} aria-label="Selección de listados"></th>
                     )}
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 whitespace-nowrap">LINEA / MAQ</th>
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 truncate">LISTA</th>
-                    <th className="py-2.5 sm:py-3 px-2 sm:px-2.5 text-right whitespace-nowrap">FECHA</th>
-                    <th className="py-2.5 sm:py-3 px-1 text-center whitespace-nowrap" title="Estado del Programa">
+                    <th className={cn("px-2 whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>LINEA / MAQ</th>
+                    <th className={cn("px-2 truncate", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>LISTA</th>
+                    <th className={cn("px-2 text-right whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3 sm:px-2.5")}>FECHA</th>
+                    <th className={cn("px-1 text-center whitespace-nowrap", compact ? "py-1" : "py-2.5 sm:py-3")} title="Estado del Programa">
                       ESTADO
                     </th>
-                    {!hideActions && <th className="py-2.5 sm:py-3 px-1 text-center"></th>}
+                    {!hideActions && <th className={cn("px-1 text-center", compact ? "py-1" : "py-2.5 sm:py-3")}></th>}
                   </tr>
                 </thead>
                 <tbody className="bg-app-surface">
@@ -939,13 +997,15 @@ export function ListadosPendientesParalelaTable({
                       return (
                         <Fragment key={`acc-row-fragment-${acc.id}`}>
                           {isNewGroup && (
-                            <tr key={`acc-separator-${acc.id}`} className="bg-slate-100/70 border-y border-border/80 h-3 select-none pointer-events-none" aria-hidden="true">
+                            <tr key={`acc-separator-${acc.id}`} className={cn("bg-slate-200/60 dark:bg-slate-800/60 border-y border-border/80 select-none pointer-events-none", compact ? "h-1" : "h-3")} aria-hidden="true">
                               <td colSpan={allowSelection ? 6 : 5} className="p-0"></td>
                             </tr>
                           )}
                           <tr
                             key={`acc-${acc.id}`}
-                            className={`transition-colors h-9 sm:h-10 md:h-11 ${
+                            className={cn(
+                              "transition-colors",
+                              compact ? "h-6 sm:h-[26px]" : "h-9 sm:h-10 md:h-11",
                               isDescontando
                                 ? 'animate-descontar-success'
                                 : isEntregando
@@ -956,12 +1016,20 @@ export function ListadosPendientesParalelaTable({
                                 ? 'bg-red-500/15 hover:bg-red-500/25 border-l-4 border-l-red-600'
                                 : semaforo === 'AMARILLO'
                                 ? 'bg-amber-500/15 hover:bg-amber-500/25 border-l-4 border-l-amber-500'
-                                : 'bg-app-surface hover:bg-app-surface-muted/60'
-                            } ${idx > 0 && !isNewGroup ? 'border-t border-border/60' : ''}`}
+                                : 'hover:bg-app-surface-muted/60 bg-app-surface',
+                              idx > 0 && !isNewGroup ? 'border-t border-border/60' : ''
+                            )}
                           >
                             {/* Checkbox de selección individual */}
                             {allowSelection && (
-                              <td className="px-1 text-center whitespace-nowrap py-1 sm:py-1.5">
+                              <td className={cn(
+                                "px-1 text-center whitespace-nowrap py-0.5",
+                                semaforo === 'ROJO'
+                                  ? 'border-l-4 border-l-red-600'
+                                  : semaforo === 'AMARILLO'
+                                  ? 'border-l-4 border-l-amber-500'
+                                  : 'border-l-4 border-l-transparent'
+                              )}>
                                 {!isItemOperable || isItemOperable(acc) ? (
                                   <input
                                     type="checkbox"
@@ -978,13 +1046,22 @@ export function ListadosPendientesParalelaTable({
                             {/* LINEA / MAQ visible en TODAS las filas */}
                             <td
                               title={acc.lineaProduccion.nombre.toUpperCase()}
-                              className={`px-2 sm:px-2.5 truncate text-xs sm:text-[13px] md:text-sm py-1 sm:py-1.5 font-bold ${
+                              className={cn(
+                                "px-2 truncate font-bold leading-tight",
+                                !allowSelection && (
+                                  semaforo === 'ROJO'
+                                    ? 'border-l-4 border-l-red-600'
+                                    : semaforo === 'AMARILLO'
+                                    ? 'border-l-4 border-l-amber-500'
+                                    : 'border-l-4 border-l-transparent'
+                                ),
+                                compact ? "text-[11px] py-0.5" : "text-xs sm:text-[13px] md:text-sm py-1 sm:py-1.5 sm:px-2.5",
                                 semaforo === 'ROJO'
                                   ? 'text-red-900 dark:text-red-200'
                                   : semaforo === 'AMARILLO'
                                   ? 'text-amber-900 dark:text-amber-200'
                                   : 'text-text-primary'
-                              }`}
+                              )}
                             >
                               {acc.lineaProduccion.nombre.toUpperCase()}
                             </td>
@@ -992,33 +1069,38 @@ export function ListadosPendientesParalelaTable({
                             {/* LISTA con truncate (...) y tooltip */}
                             <td
                               title={acc.numeroListado}
-                              className={`px-2 sm:px-2.5 truncate font-mono font-bold text-xs sm:text-sm md:text-[15px] ${
+                              className={cn(
+                                "px-2 truncate font-mono font-bold leading-tight",
+                                compact ? "text-xs sm:text-[13px] py-0.5" : "text-xs sm:text-sm md:text-[15px] sm:px-2.5",
                                 semaforo === 'ROJO'
                                   ? 'text-red-950 dark:text-red-100 font-black'
                                   : semaforo === 'AMARILLO'
                                   ? 'text-amber-950 dark:text-amber-100 font-black'
-                                  : 'text-text-primary'
-                              } ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                                  : 'text-text-primary',
+                                !compact && isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : !compact ? 'py-1 sm:py-1.5' : ''
+                              )}
                             >
                               {acc.numeroListado}
                             </td>
 
                             {/* FECHA a la derecha con semáforo */}
                             <td
-                              className={`px-2 sm:px-2.5 text-right whitespace-nowrap text-[11px] sm:text-xs md:text-[13px] font-bold ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                              className={cn(
+                                "px-2 text-right whitespace-nowrap font-medium leading-tight",
+                                compact ? "text-[10px] sm:text-[11px] py-0.5" : "text-[11px] sm:text-xs md:text-[13px] sm:px-2.5",
+                                !compact && isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : !compact ? 'py-1 sm:py-1.5' : ''
+                              )}
                             >
                               <span
-                                className={`inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm ${
+                                className={cn(
+                                  "inline-flex items-center",
+                                  compact ? "gap-1 px-1 py-0 rounded-xs" : "gap-1.5 px-1.5 py-0.5 rounded-sm",
                                   semaforo === 'ROJO'
                                     ? 'text-red-700 dark:text-red-300 font-black'
                                     : semaforo === 'AMARILLO'
                                     ? 'text-amber-700 dark:text-amber-300 font-black'
                                     : 'text-text-secondary font-medium'
-                                }`}
+                                )}
                                 title={
                                   semaforo === 'ROJO'
                                     ? `Excedido de tolerancia (${acc.lineaProduccion.diasTolerancia ?? 3} días sin descontar)`
@@ -1028,10 +1110,10 @@ export function ListadosPendientesParalelaTable({
                                 }
                               >
                                 {semaforo === 'ROJO' && (
-                                  <span className="w-2 h-2 rounded-full bg-red-600 shrink-0 shadow-xs animate-pulse" />
+                                  <span className={cn("rounded-full bg-red-600 shrink-0 shadow-xs animate-pulse", compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
                                 )}
                                 {semaforo === 'AMARILLO' && (
-                                  <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0 shadow-xs" />
+                                  <span className={cn("rounded-full bg-amber-500 shrink-0 shadow-xs", compact ? "w-1.5 h-1.5" : "w-2 h-2")} />
                                 )}
                                 {formatFecha(acc.fechaRequerida)}
                               </span>
@@ -1039,20 +1121,22 @@ export function ListadosPendientesParalelaTable({
 
                             {/* Indicador único de Estado del Programa */}
                             <td
-                              className={`px-1 text-center whitespace-nowrap ${
-                                isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
-                              }`}
+                              className={cn(
+                                "px-1 text-center whitespace-nowrap leading-none",
+                                compact ? "py-0.5" : isNewGroup ? 'pt-1.5 pb-1 sm:pt-2 sm:pb-1.5' : 'py-1 sm:py-1.5'
+                              )}
                             >
                               <IndicadorProgresoFrente
                                 estado={estadoPrograma as EstadoFrenteMaterial}
                                 label={acc.numeroListado}
                                 isCancelado={acc.estado === 'CANCELADO'}
+                                compact={compact}
                               />
                             </td>
 
                             {/* Acciones */}
                             {!hideActions && (
-                              <td className="px-1 text-center whitespace-nowrap py-1 sm:py-1.5">
+                              <td className="px-1 text-center whitespace-nowrap py-0.5">
                                <MenuAccionesFila row={acc} acciones={acciones} />
                               </td>
                             )}

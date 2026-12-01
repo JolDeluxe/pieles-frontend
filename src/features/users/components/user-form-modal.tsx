@@ -18,6 +18,7 @@ import type {
   PermisoSimple,
   AreaValeAuth,
   AccionExcepcionPermiso,
+  TipoAsignacionLinea,
 } from '../types/users.types';
 
 import { useAuth } from '@/features/auth/hooks/use-auth';
@@ -210,10 +211,12 @@ export function UserFormModal({
 
   const [nombre, setNombre] = useState<string>('');
   const [password, setPassword] = useState<string>('');
+  const [fotoFile, setFotoFile] = useState<File | null>(null);
+  const [fotoPreview, setFotoPreview] = useState<string | null>(null);
+  const [eliminarFoto, setEliminarFoto] = useState<boolean>(false);
   const [rolId, setRolId] = useState<number>(0);
   const [departamentoId, setDepartamentoId] = useState<number | undefined>(undefined);
-  const [frentesSurtido, setFrentesSurtido] = useState<string[]>([]);
-  const [lineasAsignadas, setLineasAsignadas] = useState<number[]>([]);
+  const [lineasConfigMap, setLineasConfigMap] = useState<Record<number, TipoAsignacionLinea>>({});
   const [modoLineas, setModoLineas] = useState<'TODAS' | 'ESPECIFICAS'>('TODAS');
 
   // Alcance acumulativo del módulo VALES
@@ -262,31 +265,27 @@ export function UserFormModal({
       if (user) {
         setNombre(user.nombre);
         setPassword('');
+        setFotoFile(null);
+        setFotoPreview(user.fotoUrl || null);
+        setEliminarFoto(false);
         setRolId(user.rol.id);
         setDepartamentoId(
           user.departamento?.codigo === 'MATERIA_PRIMA'
             ? targetPielesId
             : (user.departamento?.id ?? targetPielesId),
         );
-        if (user.tipoSurtidoAlmacen) {
-          const list = user.tipoSurtidoAlmacen.split(',').map((s) => s.trim().toUpperCase());
-          if (list.includes('TODOS')) {
-            setFrentesSurtido(['DIRECTOS', 'INDIRECTOS', 'BOLSAS']);
-          } else {
-            setFrentesSurtido(list.filter((s) => ['DIRECTOS', 'INDIRECTOS', 'BOLSAS'].includes(s)));
-          }
-        } else {
-          setFrentesSurtido([]);
-        }
         if (user.lineasAsignadas && user.lineasAsignadas.length > 0) {
           const activeLinesIds = new Set(availableLines.map((l) => l.id));
-          const filtered = user.lineasAsignadas
+          const map: Record<number, TipoAsignacionLinea> = {};
+          user.lineasAsignadas
             .filter((l) => activeLinesIds.has(l.id))
-            .map((l) => l.id);
-          setLineasAsignadas(filtered);
-          setModoLineas(filtered.length > 0 ? 'ESPECIFICAS' : 'TODAS');
+            .forEach((l) => {
+              map[l.id] = l.tipoAsignacion ?? 'TITULAR';
+            });
+          setLineasConfigMap(map);
+          setModoLineas(Object.keys(map).length > 0 ? 'ESPECIFICAS' : 'TODAS');
         } else {
-          setLineasAsignadas([]);
+          setLineasConfigMap({});
           setModoLineas('TODAS');
         }
 
@@ -322,18 +321,16 @@ export function UserFormModal({
       } else {
         setNombre('');
         setPassword('');
+        setFotoFile(null);
+        setFotoPreview(null);
+        setEliminarFoto(false);
         const defaultRol = availableRoles.find((r) => r.codigo !== 'SUPER_ADMIN') || availableRoles[0];
         setRolId(defaultRol?.id || 0);
 
         const defaultDeptoId = pielesDepto?.id || currentUser?.departamentoId || departamentos[0]?.id;
         setDepartamentoId(defaultDeptoId);
 
-        if (defaultRol?.codigo === 'ALMACENISTA') {
-          setFrentesSurtido(['DIRECTOS']);
-        } else {
-          setFrentesSurtido([]);
-        }
-        setLineasAsignadas([]);
+        setLineasConfigMap({});
         setModoLineas('TODAS');
         setAreasVale([]);
         setDepartamentosValeIds([]);
@@ -352,17 +349,31 @@ export function UserFormModal({
     if (newRole?.codigo === 'ALMACENISTA') {
       // mantiene lineas
     } else {
-      setFrentesSurtido([]);
-      setLineasAsignadas([]);
+      setLineasConfigMap({});
       setAreasVale([]);
       setDepartamentosValeIds([]);
     }
   };
 
+  /**
+   * Ciclo de asignación de línea con un clic:
+   * - No asignada -> TITULAR (Línea propia: se proyecta en su tablero y la opera)
+   * - TITULAR -> APOYO (Línea de apoyo: solo permiso para separar/recibir, sin proyectarse en su tablero)
+   * - APOYO -> No asignada
+   */
   const handleToggleLinea = (id: number) => {
-    setLineasAsignadas((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
+    setLineasConfigMap((prev) => {
+      const current = prev[id];
+      const next = { ...prev };
+      if (!current) {
+        next[id] = 'TITULAR';
+      } else if (current === 'TITULAR') {
+        next[id] = 'APOYO';
+      } else {
+        delete next[id];
+      }
+      return next;
+    });
   };
 
   const handleCyclePermisoExcepcion = (permiso: PermisoSimple, isBase: boolean) => {
@@ -394,9 +405,16 @@ export function UserFormModal({
     setError(null);
 
     try {
-      const lineas = isAlmacenista ? (modoLineas === 'TODAS' ? [] : lineasAsignadas) : [];
-      const tipoSurtidoCalculado = 'TODOS';
-      const tipoMaterialAuditorCalculado = 'TODOS';
+      const lineasConfig = isAlmacenista && modoLineas === 'ESPECIFICAS'
+        ? Object.entries(lineasConfigMap).map(([lidStr, tipo]) => ({
+            lineaProduccionId: Number(lidStr),
+            tipoAsignacion: tipo,
+          }))
+        : [];
+      const lineas = lineasConfig.map((c) => c.lineaProduccionId);
+      const rolCodigo = selectedRole?.codigo;
+      const tipoSurtidoCalculado = rolCodigo === 'ALMACENISTA' ? 'TODOS' : null;
+      const tipoMaterialAuditorCalculado = rolCodigo === 'AUDITOR' ? 'TODOS' : null;
 
       const activeDeptoValeIdsSet = new Set(availableDepartamentosVale.map((d) => d.id));
       const deptosValeValidos = isAlmacenista
@@ -418,6 +436,7 @@ export function UserFormModal({
           tipoMaterialAuditor: tipoMaterialAuditorCalculado,
           lineaProduccionIds: lineas,
           lineasAsignadas: lineas,
+          lineasConfig,
           areasVale: areasValeValidas,
           departamentosValeIds: deptosValeValidos,
           excepciones: excepcionesArray,
@@ -428,6 +447,13 @@ export function UserFormModal({
 
         const res = await usersApi.updateUser(user.id, payload);
         if (res.success) {
+          // Si se seleccionó subir nueva foto
+          if (fotoFile) {
+            await usersApi.uploadAvatar(user.id, fotoFile);
+          } else if (eliminarFoto && user.fotoUrl) {
+            await usersApi.deleteAvatar(user.id);
+          }
+
           onSuccess();
           onClose();
         } else {
@@ -443,13 +469,17 @@ export function UserFormModal({
           tipoMaterialAuditor: tipoMaterialAuditorCalculado,
           lineaProduccionIds: lineas,
           lineasAsignadas: lineas,
+          lineasConfig,
           areasVale: areasValeValidas,
           departamentosValeIds: deptosValeValidos,
           excepciones: excepcionesArray.length > 0 ? excepcionesArray : undefined,
         };
 
         const res = await usersApi.createUser(payload);
-        if (res.success) {
+        if (res.success && res.data) {
+          if (fotoFile) {
+            await usersApi.uploadAvatar(res.data.id, fotoFile);
+          }
           onSuccess();
           onClose();
         } else {
@@ -504,6 +534,65 @@ export function UserFormModal({
               ? 'Modifica los datos del usuario, rol de permisos, departamento y segmentación operativa.'
               : 'Completa la información para dar de alta a un nuevo integrante del sistema.'}
           </p>
+
+          {/* Foto de perfil del Usuario */}
+          <div className="flex items-center gap-4 p-3 bg-app-surface-muted/40 rounded-xl border border-border/60">
+            <div className="relative group shrink-0">
+              {fotoPreview && !eliminarFoto ? (
+                <img
+                  src={fotoPreview}
+                  alt="Vista previa"
+                  className="w-16 h-16 rounded-full object-cover border-2 border-marca-primario/30 shadow-2xs"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-lg border-2 border-dashed border-border shrink-0">
+                  <Icon name="person" size="md" className="text-marca-primario/60" />
+                </div>
+              )}
+            </div>
+
+            <div className="flex-1 space-y-1.5 min-w-0">
+              <span className="text-xs font-semibold text-text-primary block">
+                Foto de Perfil
+              </span>
+              <p className="text-[11px] text-text-muted leading-tight">
+                Se optimiza automáticamente para avatares (PNG, JPG, WEBP).
+              </p>
+              <div className="flex items-center gap-2 pt-0.5">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-app-surface border border-border hover:bg-app-surface-muted/80 text-text-primary transition-colors shadow-2xs">
+                  <Icon name="upload" size="14px" className="text-marca-primario" />
+                  <span>{fotoPreview && !eliminarFoto ? 'Cambiar imagen' : 'Subir imagen'}</span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        setFotoFile(file);
+                        setFotoPreview(URL.createObjectURL(file));
+                        setEliminarFoto(false);
+                      }
+                    }}
+                  />
+                </label>
+                {(fotoPreview || user?.fotoUrl) && !eliminarFoto && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFotoFile(null);
+                      setFotoPreview(null);
+                      setEliminarFoto(true);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-danger hover:bg-danger/10 rounded-lg transition-colors"
+                  >
+                    <Icon name="delete" size="14px" />
+                    <span>Quitar</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* Full Name */}
           <div className="space-y-1.5">
@@ -560,7 +649,6 @@ export function UserFormModal({
                 {availableRoles.map((r) => {
                   let label = r.nombre;
                   if (r.codigo === 'ADMIN') label = 'Administrador';
-                  else if (r.codigo === 'REGISTRADOR') label = 'Registrador';
                   else if (r.codigo === 'ALMACENISTA') label = 'Almacenistas';
                   else if (r.codigo === 'AUDITOR') label = 'Auditor';
                   else if (r.codigo === 'SUPER_ADMIN') label = 'Super Admin';
@@ -612,7 +700,7 @@ export function UserFormModal({
                 <span className="text-2xs text-text-muted">
                   {modoLineas === 'TODAS'
                     ? 'Acceso global (todas)'
-                    : `${lineasAsignadas.length} seleccionada(s)`}
+                    : `${Object.keys(lineasConfigMap).length} seleccionada(s)`}
                 </span>
               </div>
 
@@ -622,7 +710,7 @@ export function UserFormModal({
                   type="button"
                   onClick={() => {
                     setModoLineas('TODAS');
-                    setLineasAsignadas([]);
+                    setLineasConfigMap({});
                   }}
                   className={`py-1.5 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
                     modoLineas === 'TODAS'
@@ -630,7 +718,7 @@ export function UserFormModal({
                       : 'bg-app-surface border-border text-text-secondary hover:bg-app-surface-muted'
                   }`}
                 >
-                  Todas las líneas
+                  Todas las líneas (Encargado / Comodín)
                 </button>
                 <button
                   type="button"
@@ -647,13 +735,12 @@ export function UserFormModal({
 
               {modoLineas === 'TODAS' ? (
                 <p className="text-2xs text-text-muted italic px-1">
-                  Acceso sin restricción para surtir en todas las líneas de producción activas.
+                  Puede separar y entregar en todas las líneas de producción activas (sin tener línea fija en el tablero de proyección).
                 </p>
               ) : availableLines.length > 0 ? (
                 (() => {
                   const lineasBota = availableLines.filter((l) => l.area === 'BOTA');
                   const lineasAccesorios = availableLines.filter((l) => l.area !== 'BOTA');
-                  const soloBolsas = frentesSurtido.length === 1 && frentesSurtido[0] === 'BOLSAS';
 
                   return (
                     <div className="space-y-2 pt-1 border-t border-border/50">
@@ -664,28 +751,35 @@ export function UserFormModal({
                               Área Bota
                             </span>
                             <span className="text-3xs text-text-muted">
-                              {lineasBota.filter((l) => lineasAsignadas.includes(l.id)).length} / {lineasBota.length}
+                              {lineasBota.filter((l) => Boolean(lineasConfigMap[l.id])).length} / {lineasBota.length}
                             </span>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {lineasBota.map((linea) => {
-                              const isChecked = lineasAsignadas.includes(linea.id);
-                              const isBlocked = soloBolsas;
+                              const tipo = lineasConfigMap[linea.id];
                               return (
                                 <button
                                   key={linea.id}
                                   type="button"
-                                  disabled={isBlocked}
                                   onClick={() => handleToggleLinea(linea.id)}
-                                  className={`px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer ${
-                                    isBlocked
-                                      ? 'opacity-40 cursor-not-allowed bg-app-surface border border-border text-text-muted'
-                                      : isChecked
-                                      ? 'bg-marca-primario/15 border border-marca-primario/30 text-marca-primario font-medium'
-                                      : 'bg-app-surface border border-border text-text-secondary hover:bg-app-surface-muted'
+                                  title={
+                                    tipo === 'TITULAR'
+                                      ? 'Línea propia (se proyecta en su tablero)'
+                                      : tipo === 'APOYO'
+                                        ? 'Permiso operativo en línea'
+                                        : 'Clic para asignar'
+                                  }
+                                  className={`px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                                    tipo === 'TITULAR'
+                                      ? 'bg-marca-primario/15 border border-marca-primario/40 text-marca-primario font-semibold'
+                                      : tipo === 'APOYO'
+                                        ? 'bg-marca-primario/10 border border-marca-primario/25 text-text-primary font-medium'
+                                        : 'bg-app-surface border border-border text-text-secondary hover:bg-app-surface-muted'
                                   }`}
                                 >
-                                  {isChecked ? '✓ ' : ''}{linea.nombre}
+                                  {tipo === 'TITULAR' && <span>★</span>}
+                                  {tipo === 'APOYO' && <span>✓</span>}
+                                  <span>{linea.nombre}</span>
                                 </button>
                               );
                             })}
@@ -700,24 +794,35 @@ export function UserFormModal({
                               Área Accesorios
                             </span>
                             <span className="text-3xs text-text-muted">
-                              {lineasAccesorios.filter((l) => lineasAsignadas.includes(l.id)).length} / {lineasAccesorios.length}
+                              {lineasAccesorios.filter((l) => Boolean(lineasConfigMap[l.id])).length} / {lineasAccesorios.length}
                             </span>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             {lineasAccesorios.map((linea) => {
-                              const isChecked = lineasAsignadas.includes(linea.id);
+                              const tipo = lineasConfigMap[linea.id];
                               return (
                                 <button
                                   key={linea.id}
                                   type="button"
                                   onClick={() => handleToggleLinea(linea.id)}
-                                  className={`px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer ${
-                                    isChecked
-                                      ? 'bg-marca-primario/15 border border-marca-primario/30 text-marca-primario font-medium'
-                                      : 'bg-app-surface border border-border text-text-secondary hover:bg-app-surface-muted'
+                                  title={
+                                    tipo === 'TITULAR'
+                                      ? 'Línea propia (se proyecta en su tablero)'
+                                      : tipo === 'APOYO'
+                                        ? 'Permiso operativo en línea'
+                                        : 'Clic para asignar'
+                                  }
+                                  className={`px-2.5 py-1 rounded-md text-xs transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                                    tipo === 'TITULAR'
+                                      ? 'bg-marca-primario/15 border border-marca-primario/40 text-marca-primario font-semibold'
+                                      : tipo === 'APOYO'
+                                        ? 'bg-marca-primario/10 border border-marca-primario/25 text-text-primary font-medium'
+                                        : 'bg-app-surface border border-border text-text-secondary hover:bg-app-surface-muted'
                                   }`}
                                 >
-                                  {isChecked ? '✓ ' : ''}{linea.nombre}
+                                  {tipo === 'TITULAR' && <span>★</span>}
+                                  {tipo === 'APOYO' && <span>✓</span>}
+                                  <span>{linea.nombre}</span>
                                 </button>
                               );
                             })}

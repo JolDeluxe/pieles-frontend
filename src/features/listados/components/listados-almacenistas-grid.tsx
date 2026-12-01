@@ -63,7 +63,7 @@ function IndicadorProgresoFrente({
         className="inline-flex items-center justify-center select-none"
         title={`${label ? `${label}: ` : ''}Pendiente`}
       >
-        <Icon name="more_horiz" size="18px" className="text-text-muted/70 shrink-0" />
+        <Icon name="more_horiz" size="14px" className="text-text-muted/70 shrink-0" />
       </span>
     );
   }
@@ -74,7 +74,7 @@ function IndicadorProgresoFrente({
         className="inline-flex items-center justify-center select-none"
         title={`${label ? `${label}: ` : ''}Entrega Afectada`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size="13px" weight={800} className="text-orange-500 shrink-0" />
       </span>
     );
   }
@@ -82,11 +82,11 @@ function IndicadorProgresoFrente({
   if (estado === 'ENTREGADO') {
     return (
       <span
-        className="inline-flex items-center justify-center gap-1.5 select-none"
+        className="inline-flex items-center justify-center gap-1 select-none"
         title={`${label ? `${label}: ` : ''}Entrega Afectada + Regreso de Material`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
-        <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
+        <Icon name="check" size="13px" weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size="13px" weight={800} className="text-emerald-600 shrink-0" />
       </span>
     );
   }
@@ -94,12 +94,12 @@ function IndicadorProgresoFrente({
   if (estado === 'DESCONTADO') {
     return (
       <span
-        className="inline-flex items-center justify-center gap-1.5 select-none"
+        className="inline-flex items-center justify-center gap-1 select-none"
         title={`${label ? `${label}: ` : ''}Descontado de Sistema`}
       >
-        <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
-        <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
-        <Icon name="done_all" size="18px" weight={800} className="text-purple-600 shrink-0" />
+        <Icon name="check" size="13px" weight={800} className="text-orange-500 shrink-0" />
+        <Icon name="check" size="13px" weight={800} className="text-emerald-600 shrink-0" />
+        <Icon name="done_all" size="14px" weight={800} className="text-purple-600 shrink-0" />
       </span>
     );
   }
@@ -165,62 +165,122 @@ export function ListadosAlmacenistasGrid({
     return map;
   }, [listadosPendientes, entregandoIds, descontandoIds]);
 
-  // Agrupar y ordenar programas por cada almacenista
-  const gruposAlmacenistas = useMemo(() => {
-    const ESTADO_PRIORITY: Record<EstadoFrenteMaterial, number> = {
-      PENDIENTE: 1,
-      SEPARADO: 2,
-      ENTREGADO: 3,
-      DESCONTADO: 4,
-    };
+  // Agrupar y ordenar programas por cada almacenista DESGLOSADOS POR ÁREA (BOTA vs ACCESORIOS)
+  // Dentro de cada almacenista, los programas se ordenan rigurosamente por:
+  // 1. ORDEN oficial de la línea de producción (orden)
+  // 2. FECHA requerida (cronológico)
+  // 3. NÚMERO de listado
+  // Y a su vez, los bloques de almacenistas se ordenan según el orden de sus líneas de producción.
+  const gruposAlmacenistasPorArea = useMemo(() => {
+    const bota: {
+      almacenista: (typeof almacenistas)[0];
+      items: ListadoItem[];
+      minOrden: number;
+    }[] = [];
 
-    return almacenistas.map((alm) => {
-      const lineas = alm.lineasAsignadas ?? [];
-      const items: ListadoItem[] =
-        lineas.length === 0
-          ? [...listadosPendientes]
-          : lineas.flatMap((lin) => listadosPorLinea.get(lin.id) ?? []);
+    const accesorios: {
+      almacenista: (typeof almacenistas)[0];
+      items: ListadoItem[];
+      minOrden: number;
+    }[] = [];
 
+    const sortProgramas = (items: ListadoItem[]) => {
       items.sort((a, b) => {
-        const estA = getFrentePrincipalEstado(
-          a,
-          isIdInList(a.id, entregandoIds),
-          isIdInList(a.id, descontandoIds),
-        );
-        const estB = getFrentePrincipalEstado(
-          b,
-          isIdInList(b.id, entregandoIds),
-          isIdInList(b.id, descontandoIds),
-        );
-        const pA = ESTADO_PRIORITY[estA] ?? 99;
-        const pB = ESTADO_PRIORITY[estB] ?? 99;
-        if (pA !== pB) return pA - pB;
+        const ordA = a.lineaProduccion.orden ?? 9999;
+        const ordB = b.lineaProduccion.orden ?? 9999;
+        if (ordA !== ordB) return ordA - ordB;
+        const lineaComp = a.lineaProduccion.nombre.localeCompare(b.lineaProduccion.nombre);
+        if (lineaComp !== 0) return lineaComp;
         const fa = a.fechaRequerida || '';
         const fb = b.fechaRequerida || '';
         if (fa !== fb) return fa.localeCompare(fb);
         return a.numeroListado.localeCompare(b.numeroListado);
       });
+    };
 
-      const areaPrincipal = lineas[0]?.area ?? 'BOTA';
+    for (const alm of almacenistas) {
+      const lineas = alm.lineasAsignadas ?? [];
+      // Solo las líneas TITULARES (las que realmente pertenecen al almacenista)
+      // se proyectan bajo su nombre en el tablero.
+      // Las líneas de APOYO (o acceso global comodín sin línea titular) otorgan permiso operativo
+      // para separar/recibir, pero no duplican los programas de otros almacenistas en el monitor.
+      const lineasTitulares = lineas.filter((l) => (l.tipoAsignacion ?? 'TITULAR') === 'TITULAR');
+      if (lineasTitulares.length === 0) {
+        continue;
+      }
 
-      return {
-        almacenista: alm,
-        lineas,
-        areaPrincipal,
-        items,
-      };
+      // Programas de BOTA titulares para este almacenista
+      const lineasBota = lineasTitulares.filter((l) => l.area === 'BOTA');
+      if (lineasBota.length > 0) {
+        const itemsBota: ListadoItem[] = lineasBota.flatMap(
+          (lin) => listadosPorLinea.get(lin.id) ?? [],
+        );
+
+        sortProgramas(itemsBota);
+
+        if (itemsBota.length > 0) {
+          const minOrden = itemsBota[0]?.lineaProduccion.orden ?? 9999;
+          bota.push({
+            almacenista: alm,
+            items: itemsBota,
+            minOrden,
+          });
+        }
+      }
+
+      // Programas de ACCESORIOS titulares para este almacenista
+      const lineasAcc = lineasTitulares.filter((l) => l.area !== 'BOTA');
+      if (lineasAcc.length > 0) {
+        const itemsAcc: ListadoItem[] = lineasAcc.flatMap(
+          (lin) => listadosPorLinea.get(lin.id) ?? [],
+        );
+
+        sortProgramas(itemsAcc);
+
+        if (itemsAcc.length > 0) {
+          const minOrden = itemsAcc[0]?.lineaProduccion.orden ?? 9999;
+          accesorios.push({
+            almacenista: alm,
+            items: itemsAcc,
+            minOrden,
+          });
+        }
+      }
+    }
+
+    // Ordenar los grupos de almacenistas por el orden de sus líneas de producción
+    bota.sort((a, b) => {
+      if (a.minOrden !== b.minOrden) return a.minOrden - b.minOrden;
+      return a.almacenista.nombre.localeCompare(b.almacenista.nombre, 'es');
     });
-  }, [almacenistas, listadosPendientes, listadosPorLinea, entregandoIds, descontandoIds]);
 
-  const botaGrupos = useMemo(
-    () => gruposAlmacenistas.filter((g) => g.areaPrincipal === 'BOTA'),
-    [gruposAlmacenistas],
-  );
+    accesorios.sort((a, b) => {
+      if (a.minOrden !== b.minOrden) return a.minOrden - b.minOrden;
+      return a.almacenista.nombre.localeCompare(b.almacenista.nombre, 'es');
+    });
 
-  const accesoriosGrupos = useMemo(
-    () => gruposAlmacenistas.filter((g) => g.areaPrincipal !== 'BOTA'),
-    [gruposAlmacenistas],
-  );
+    return { bota, accesorios };
+  }, [almacenistas, listadosPendientes, listadosPorLinea]);
+
+  const botaGrupos = gruposAlmacenistasPorArea.bota;
+  const accesoriosGrupos = gruposAlmacenistasPorArea.accesorios;
+
+  // Determinar escala adaptativa según el volumen de programas
+  // Si hay pocos programas (<= 10), se usa escala amplia ("spacious")
+  // Si hay una cantidad moderada (<= 18), se usa escala media ("normal")
+  // Si hay muchos programas (> 18), se usa escala ultra compacta ("compact")
+  const maxItemsPerColumn = useMemo(() => {
+    const botaTotal = botaGrupos.reduce((acc, g) => acc + g.items.length, 0);
+    const accTotal = accesoriosGrupos.reduce((acc, g) => acc + g.items.length, 0);
+    return Math.max(botaTotal, accTotal);
+  }, [botaGrupos, accesoriosGrupos]);
+
+  // Nivel de densidad dinámico
+  const density = useMemo(() => {
+    if (maxItemsPerColumn <= 10) return 'spacious';
+    if (maxItemsPerColumn <= 18) return 'normal';
+    return 'compact';
+  }, [maxItemsPerColumn]);
 
   if (isLoading && almacenistas.length === 0) {
     return (
@@ -271,11 +331,13 @@ export function ListadosAlmacenistasGrid({
   }
 
   const renderGruposSide = (
-    grupos: typeof gruposAlmacenistas,
+    grupos: {
+      almacenista: (typeof almacenistas)[0];
+      items: ListadoItem[];
+    }[],
     emptyLabel: string,
   ) => {
     const gruposConProgramas = grupos.filter((g) => g.items.length > 0);
-    const gruposSinProgramas = grupos.filter((g) => g.items.length === 0);
 
     if (gruposConProgramas.length === 0) {
       return (
@@ -295,14 +357,13 @@ export function ListadosAlmacenistasGrid({
     return (
       <tbody className="bg-app-surface">
         {gruposConProgramas.map((grupo, groupIdx) => {
-          const { almacenista, lineas, items } = grupo;
-          const lineaNombres = lineas.map((l) => l.nombre).join(' · ');
+          const { almacenista, items } = grupo;
 
           return (
             <Fragment key={`alm-group-${almacenista.id}`}>
               {groupIdx > 0 && (
                 <tr
-                  className="bg-slate-100/70 border-y border-border/80 h-2.5 select-none pointer-events-none"
+                  className="bg-slate-200/60 dark:bg-slate-800/60 border-y border-border/80 h-1 select-none pointer-events-none"
                   aria-hidden="true"
                 >
                   <td colSpan={4} className="p-0" />
@@ -310,21 +371,80 @@ export function ListadosAlmacenistasGrid({
               )}
 
               {/* Encabezado de grupo del Almacenista */}
-              <tr className="bg-cuadra-arena/40 border-b border-border/70">
-                <td colSpan={4} className="py-1.5 px-2.5 sm:px-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Icon name="person" size="14px" className="text-brand-primary shrink-0" />
-                      <span className="font-black text-xs sm:text-[13px] text-text-primary uppercase tracking-wide truncate">
+              <tr className="bg-cuadra-arena/35 border-b border-border/70">
+                <td
+                  colSpan={4}
+                  className={cn(
+                    'transition-all',
+                    density === 'spacious'
+                      ? 'py-3 px-4'
+                      : density === 'normal'
+                        ? 'py-2 px-3.5'
+                        : 'py-1.5 px-3',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-3 leading-none">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {almacenista.fotoUrl ? (
+                        <img
+                          src={almacenista.fotoUrl}
+                          alt={almacenista.nombre}
+                          className={cn(
+                            'rounded-full object-cover border-2 border-brand-primary/40 shrink-0 shadow-xs transition-all',
+                            density === 'spacious'
+                              ? 'w-14 h-14 sm:w-16 sm:h-16'
+                              : density === 'normal'
+                                ? 'w-11 h-11 sm:w-12 sm:h-12'
+                                : 'w-10 h-10 sm:w-11 sm:h-11',
+                          )}
+                        />
+                      ) : (
+                        <div
+                          className={cn(
+                            'rounded-full bg-brand-primary/10 text-brand-primary flex items-center justify-center font-bold shrink-0 border border-brand-primary/20 transition-all',
+                            density === 'spacious'
+                              ? 'w-14 h-14 sm:w-16 sm:h-16 text-lg'
+                              : density === 'normal'
+                                ? 'w-11 h-11 sm:w-12 sm:h-12 text-base'
+                                : 'w-10 h-10 sm:w-11 sm:h-11 text-sm',
+                          )}
+                        >
+                          <Icon
+                            name="person"
+                            size={
+                              density === 'spacious'
+                                ? '30px'
+                                : density === 'normal'
+                                  ? '24px'
+                                  : '20px'
+                            }
+                            className="text-brand-primary"
+                          />
+                        </div>
+                      )}
+                      <span
+                        className={cn(
+                          'font-black text-text-primary uppercase tracking-wide truncate transition-all',
+                          density === 'spacious'
+                            ? 'text-base sm:text-lg'
+                            : density === 'normal'
+                              ? 'text-sm sm:text-[15px]'
+                              : 'text-[13px] sm:text-sm',
+                        )}
+                      >
                         {almacenista.nombre}
                       </span>
-                      {lineaNombres && (
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-app-surface border border-border/80 text-text-secondary shrink-0">
-                          {lineaNombres}
-                        </span>
-                      )}
                     </div>
-                    <span className="px-2 py-0.2 rounded-full text-[11px] font-mono font-black bg-brand-primary/12 text-brand-primary border border-brand-primary/25 shrink-0">
+                    <span
+                      className={cn(
+                        'rounded-full font-mono font-black bg-brand-primary/12 text-brand-primary border border-brand-primary/25 shrink-0 transition-all',
+                        density === 'spacious'
+                          ? 'px-3 py-1.5 text-sm'
+                          : density === 'normal'
+                            ? 'px-2.5 py-1 text-xs'
+                            : 'px-2 py-0.5 text-[11px]',
+                      )}
+                    >
                       {items.length}
                     </span>
                   </div>
@@ -356,7 +476,12 @@ export function ListadosAlmacenistasGrid({
                     key={`alm-item-${almacenista.id}-${item.id}`}
                     onClick={() => onSelectListado?.(item)}
                     className={cn(
-                      'transition-colors h-8 sm:h-9 md:h-10',
+                      'transition-colors',
+                      density === 'spacious'
+                        ? 'h-10 sm:h-11'
+                        : density === 'normal'
+                          ? 'h-8 sm:h-9'
+                          : 'h-6 sm:h-[26px]',
                       onSelectListado && 'cursor-pointer',
                       isDescontando
                         ? 'animate-descontar-success'
@@ -368,20 +493,25 @@ export function ListadosAlmacenistasGrid({
                               ? 'bg-red-500/15 hover:bg-red-500/25 border-l-4 border-l-red-600'
                               : semaforo === 'AMARILLO'
                                 ? 'bg-amber-500/15 hover:bg-amber-500/25 border-l-4 border-l-amber-500'
-                                : 'bg-app-surface hover:bg-app-surface-muted/60',
-                      idx > 0 && 'border-t border-border/50',
+                                : 'hover:bg-app-surface-muted/60 bg-app-surface',
+                      idx > 0 && 'border-t border-border/40',
                     )}
                   >
                     {/* LÍNEA / MAQ */}
                     <td
                       title={item.lineaProduccion.nombre.toUpperCase()}
                       className={cn(
-                        'px-2 sm:px-2.5 truncate text-xs sm:text-[13px] py-1 font-bold',
+                        'px-2 truncate font-bold leading-tight transition-all',
+                        density === 'spacious'
+                          ? 'text-sm sm:text-base py-1.5'
+                          : density === 'normal'
+                            ? 'text-xs sm:text-[13px] py-1'
+                            : 'text-[11px] py-0.5',
                         semaforo === 'ROJO'
-                          ? 'text-red-900 dark:text-red-200'
+                          ? 'border-l-4 border-l-red-600 text-red-900 dark:text-red-200'
                           : semaforo === 'AMARILLO'
-                            ? 'text-amber-900 dark:text-amber-200'
-                            : 'text-text-secondary',
+                            ? 'border-l-4 border-l-amber-500 text-amber-900 dark:text-amber-200'
+                            : 'border-l-4 border-l-transparent text-text-primary',
                       )}
                     >
                       {item.lineaProduccion.nombre.toUpperCase()}
@@ -391,7 +521,12 @@ export function ListadosAlmacenistasGrid({
                     <td
                       title={item.numeroListado}
                       className={cn(
-                        'px-2 sm:px-2.5 truncate font-mono font-bold text-xs sm:text-sm md:text-[15px] py-1',
+                        'px-2 truncate font-mono font-bold leading-tight transition-all',
+                        density === 'spacious'
+                          ? 'text-base sm:text-lg py-1.5'
+                          : density === 'normal'
+                            ? 'text-sm sm:text-[15px] py-1'
+                            : 'text-xs sm:text-[13px] py-0.5',
                         semaforo === 'ROJO'
                           ? 'text-red-950 dark:text-red-100 font-black'
                           : semaforo === 'AMARILLO'
@@ -403,16 +538,35 @@ export function ListadosAlmacenistasGrid({
                     </td>
 
                     {/* FECHA */}
-                    <td className="px-2 sm:px-2.5 text-right whitespace-nowrap text-[11px] sm:text-xs md:text-[13px] font-bold py-1">
+                    <td
+                      className={cn(
+                        'px-2 text-right whitespace-nowrap font-medium leading-tight transition-all',
+                        density === 'spacious'
+                          ? 'text-xs sm:text-sm py-1.5'
+                          : density === 'normal'
+                            ? 'text-[11px] sm:text-xs py-1'
+                            : 'text-[10px] sm:text-[11px] py-0.5',
+                      )}
+                    >
                       <span
                         className={cn(
-                          'inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-sm',
+                          'inline-flex items-center gap-1.5 rounded-sm transition-all',
+                          density === 'spacious'
+                            ? 'px-2 py-1 text-xs sm:text-sm'
+                            : 'px-1.5 py-0.5',
                           semaforo === 'ROJO'
                             ? 'text-red-700 dark:text-red-300 font-black'
                             : semaforo === 'AMARILLO'
                               ? 'text-amber-700 dark:text-amber-300 font-black'
                               : 'text-text-secondary font-medium',
                         )}
+                        title={
+                          semaforo === 'ROJO'
+                            ? `Excedido de tolerancia (${item.lineaProduccion.diasTolerancia ?? 3} días sin descontar)`
+                            : semaforo === 'AMARILLO'
+                              ? 'Próximo al límite (1 día restante de tolerancia)'
+                              : 'Dentro de fecha de tolerancia'
+                        }
                       >
                         {semaforo === 'ROJO' && (
                           <span className="w-2 h-2 rounded-full bg-red-600 shrink-0 shadow-xs animate-pulse" />
@@ -425,7 +579,7 @@ export function ListadosAlmacenistasGrid({
                     </td>
 
                     {/* ESTADO */}
-                    <td className="px-1 text-center whitespace-nowrap py-1">
+                    <td className="px-1 text-center whitespace-nowrap py-0.5 leading-none">
                       <IndicadorProgresoFrente
                         estado={estadoPrograma}
                         label={item.numeroListado}
@@ -437,51 +591,31 @@ export function ListadosAlmacenistasGrid({
             </Fragment>
           );
         })}
-
-        {/* Resumen discreto de almacenistas al día (sin pendientes) */}
-        {gruposSinProgramas.length > 0 && (
-          <tr className="bg-app-surface-muted/30 border-t border-border/80">
-            <td colSpan={4} className="py-2 px-3">
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-text-muted">
-                <Icon name="task_alt" size="13px" className="text-emerald-600 shrink-0" />
-                <span className="font-semibold text-text-secondary">Al día (0 pendientes):</span>
-                {gruposSinProgramas.map((g) => (
-                  <span
-                    key={g.almacenista.id}
-                    className="px-1.5 py-0.2 rounded bg-app-surface border border-border/60 text-[10px] font-medium text-text-secondary"
-                  >
-                    {g.almacenista.nombre}
-                  </span>
-                ))}
-              </div>
-            </td>
-          </tr>
-        )}
       </tbody>
     );
   };
 
   return (
-    <div className="w-full space-y-3">
+    <div className="w-full space-y-1.5">
       {/* ─── Barra Superior de Leyenda de Progreso ────────── */}
-      <div className="py-1.5 px-3 bg-app-surface/90 border border-border/80 rounded-lg shadow-2xs flex items-center justify-between text-xs text-text-muted gap-3 flex-wrap">
-        <div className="flex items-center gap-3 sm:gap-5 flex-wrap">
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="more_horiz" size="18px" className="text-text-muted/70 shrink-0" />
+      <div className="py-1 px-2.5 bg-app-surface/90 border border-border/80 rounded-lg shadow-2xs flex items-center justify-between text-[11px] text-text-muted gap-2 flex-wrap">
+        <div className="flex items-center gap-3 sm:gap-4 flex-wrap">
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="more_horiz" size="14px" className="text-text-muted/70 shrink-0" />
             <span className="text-text-secondary font-semibold">Pendiente</span>
           </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="check" size="16px" weight={800} className="text-orange-500 shrink-0" />
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="check" size="13px" weight={800} className="text-orange-500 shrink-0" />
             <span className="text-text-secondary font-semibold">Entrega Afectada</span>
           </span>
-          <span className="flex items-center gap-1.5 font-medium">
-            <Icon name="check" size="16px" weight={800} className="text-emerald-600 shrink-0" />
+          <span className="flex items-center gap-1 font-medium">
+            <Icon name="check" size="13px" weight={800} className="text-emerald-600 shrink-0" />
             <span className="text-text-secondary font-semibold">Regreso de Material</span>
           </span>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold text-text-secondary">
-          <Icon name="badge" size="15px" className="text-brand-primary" />
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-text-secondary">
+          <Icon name="badge" size="13px" className="text-brand-primary" />
           <span>{almacenistas.length} Almacenistas</span>
         </div>
       </div>
@@ -489,13 +623,27 @@ export function ListadosAlmacenistasGrid({
       {/* ─── Tabla Unificada Paralela Agrupada por Almacenista (BOTA | ACCESORIOS) ──── */}
       <div className="bg-app-surface border border-border rounded-xl shadow-2xs overflow-hidden w-full">
         <div className="overflow-x-auto w-full custom-scrollbar">
-          <div className="w-full min-w-[980px] grid grid-cols-2 divide-x divide-border items-stretch">
+          <div className="w-full min-w-[880px] grid grid-cols-2 divide-x divide-border items-stretch">
             {/* ================================================================= */}
             {/* LADO IZQUIERDO: BOTA                                              */}
             {/* ================================================================= */}
             <div className="flex flex-col min-w-0 bg-app-surface">
-              <div className="py-2 sm:py-2.5 px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center">
-                <span className="font-black text-brand-primary tracking-widest text-sm sm:text-base uppercase">
+              <div
+                className={cn(
+                  'px-3 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center transition-all',
+                  density === 'spacious' ? 'py-2.5' : density === 'normal' ? 'py-1.5' : 'py-1',
+                )}
+              >
+                <span
+                  className={cn(
+                    'font-black text-brand-primary tracking-widest uppercase transition-all',
+                    density === 'spacious'
+                      ? 'text-sm sm:text-base'
+                      : density === 'normal'
+                        ? 'text-xs sm:text-sm'
+                        : 'text-xs sm:text-sm',
+                  )}
+                >
                   BOTA
                 </span>
               </div>
@@ -508,11 +656,48 @@ export function ListadosAlmacenistasGrid({
                   <col className="w-[14%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-border bg-app-surface text-text-secondary text-xs font-bold uppercase tracking-wider">
-                    <th className="py-2 px-2 sm:px-2.5 whitespace-nowrap">LINEA / MAQ</th>
-                    <th className="py-2 px-2 sm:px-2.5 truncate">LISTA</th>
-                    <th className="py-2 px-2 sm:px-2.5 text-right whitespace-nowrap">FECHA</th>
-                    <th className="py-2 px-1 text-center whitespace-nowrap">ESTADO</th>
+                  <tr
+                    className={cn(
+                      'border-b border-border bg-app-surface text-text-secondary font-bold uppercase tracking-wider transition-all',
+                      density === 'spacious'
+                        ? 'text-xs sm:text-[13px]'
+                        : density === 'normal'
+                          ? 'text-[11px] sm:text-xs'
+                          : 'text-[10px] sm:text-[11px]',
+                    )}
+                  >
+                    <th
+                      className={cn(
+                        'px-2 whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      LINEA / MAQ
+                    </th>
+                    <th
+                      className={cn(
+                        'px-2 truncate',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      LISTA
+                    </th>
+                    <th
+                      className={cn(
+                        'px-2 text-right whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      FECHA
+                    </th>
+                    <th
+                      className={cn(
+                        'px-1 text-center whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      ESTADO
+                    </th>
                   </tr>
                 </thead>
                 {renderGruposSide(botaGrupos, 'Sin programas pendientes en BOTA')}
@@ -523,8 +708,22 @@ export function ListadosAlmacenistasGrid({
             {/* LADO DERECHO: ACCESORIOS                                          */}
             {/* ================================================================= */}
             <div className="flex flex-col min-w-0 bg-app-surface">
-              <div className="py-2 sm:py-2.5 px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center">
-                <span className="font-extrabold text-brand-secondary tracking-widest text-sm sm:text-base uppercase">
+              <div
+                className={cn(
+                  'px-3 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center transition-all',
+                  density === 'spacious' ? 'py-2.5' : density === 'normal' ? 'py-1.5' : 'py-1',
+                )}
+              >
+                <span
+                  className={cn(
+                    'font-extrabold text-brand-secondary tracking-widest uppercase transition-all',
+                    density === 'spacious'
+                      ? 'text-sm sm:text-base'
+                      : density === 'normal'
+                        ? 'text-xs sm:text-sm'
+                        : 'text-xs sm:text-sm',
+                  )}
+                >
                   ACCESORIOS
                 </span>
               </div>
@@ -537,11 +736,48 @@ export function ListadosAlmacenistasGrid({
                   <col className="w-[14%]" />
                 </colgroup>
                 <thead>
-                  <tr className="border-b border-border bg-app-surface text-text-secondary text-xs font-bold uppercase tracking-wider">
-                    <th className="py-2 px-2 sm:px-2.5 whitespace-nowrap">LINEA / MAQ</th>
-                    <th className="py-2 px-2 sm:px-2.5 truncate">LISTA</th>
-                    <th className="py-2 px-2 sm:px-2.5 text-right whitespace-nowrap">FECHA</th>
-                    <th className="py-2 px-1 text-center whitespace-nowrap">ESTADO</th>
+                  <tr
+                    className={cn(
+                      'border-b border-border bg-app-surface text-text-secondary font-bold uppercase tracking-wider transition-all',
+                      density === 'spacious'
+                        ? 'text-xs sm:text-[13px]'
+                        : density === 'normal'
+                          ? 'text-[11px] sm:text-xs'
+                          : 'text-[10px] sm:text-[11px]',
+                    )}
+                  >
+                    <th
+                      className={cn(
+                        'px-2 whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      LINEA / MAQ
+                    </th>
+                    <th
+                      className={cn(
+                        'px-2 truncate',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      LISTA
+                    </th>
+                    <th
+                      className={cn(
+                        'px-2 text-right whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      FECHA
+                    </th>
+                    <th
+                      className={cn(
+                        'px-1 text-center whitespace-nowrap',
+                        density === 'spacious' ? 'py-2' : density === 'normal' ? 'py-1.5' : 'py-1',
+                      )}
+                    >
+                      ESTADO
+                    </th>
                   </tr>
                 </thead>
                 {renderGruposSide(accesoriosGrupos, 'Sin programas pendientes en ACCESORIOS')}

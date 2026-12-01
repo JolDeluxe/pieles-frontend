@@ -30,13 +30,8 @@ const ALL_TABS: Record<string, TabItem> = {
   },
   administracion: {
     id: 'administracion',
-    label: 'Agregar +',
+    label: 'Administración',
     to: ROUTES.LISTADOS_ADMINISTRACION,
-  },
-  auditoria: {
-    id: 'auditoria',
-    label: 'Auditoría',
-    to: ROUTES.LISTADOS_AUDITORIA,
   },
   historial: {
     id: 'historial',
@@ -75,13 +70,12 @@ export function ListadosNav({ className }: { className?: string }) {
   const canAuditar = !isAlmacenista && (canDescontar || isAuditor || isAdmin || rol === 'VISUALIZADOR');
 
   // Orden canónico basado en permisos efectivos:
-  // - Agregar +: Solo si tiene permiso de crear
+  // - Administración: Combina creación/edición y auditoría (descuento en sistema)
   // - Almacén: Solo para almacén y administración (excluyendo estrictamente al auditor)
   // - Pendientes: Operativo / consulta
-  // - Auditoría: Solo para roles / permisos de auditoría (excluyendo almacenistas)
   // - Historial: Para roles con acceso a historial (excluyendo almacenistas)
   const tabIds: string[] = [];
-  if (canCrear) {
+  if (canCrear || canAuditar) {
     tabIds.push('administracion');
   }
   if (canVerAlmacen) {
@@ -90,9 +84,6 @@ export function ListadosNav({ className }: { className?: string }) {
   tabIds.push('pendientes');
   if (!isAlmacenista) {
     tabIds.push('almacenistas');
-  }
-  if (canAuditar) {
-    tabIds.push('auditoria');
   }
   if (!isAlmacenista) {
     tabIds.push('historial');
@@ -127,7 +118,7 @@ export function ListadosNav({ className }: { className?: string }) {
     >
       <span className="inline-flex items-center gap-1.5">
         <span>{tab.label}</span>
-        {tab.id === 'auditoria' && listadosAuditoriaCount > 0 && (
+        {tab.id === 'administracion' && canAuditar && listadosAuditoriaCount > 0 && (
           <span
             className="inline-flex items-center justify-center bg-danger text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-2xs leading-none"
             title={`${listadosAuditoriaCount} listos para descontar en ERP`}

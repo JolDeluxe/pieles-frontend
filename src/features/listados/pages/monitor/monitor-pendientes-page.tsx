@@ -43,7 +43,7 @@ export function MonitorPendientesPage(): ReactNode {
     entregandoIds,
     descontandoIds,
   } = useListados({
-    fixedEstado: 'PENDIENTE,EN_PROCESO',
+    fixedEstado: 'PENDIENTE,SEPARADO',
     customLimit: 1000,
   });
 

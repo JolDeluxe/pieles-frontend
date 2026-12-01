@@ -10,6 +10,13 @@ export type EstadoUsuario = 'ACTIVO' | 'INACTIVO';
 
 export type AccionExcepcionPermiso = 'CONCEDER' | 'DENEGAR';
 
+export type TipoAsignacionLinea = 'TITULAR' | 'APOYO';
+
+export interface LineaAsignacionConfig {
+  lineaProduccionId: number;
+  tipoAsignacion: TipoAsignacionLinea;
+}
+
 export interface RolSimple {
   id: number;
   codigo: string;
@@ -24,6 +31,7 @@ export interface LineaProduccionSimple {
   area?: string;
   orden?: number;
   departamentoId?: number;
+  tipoAsignacion?: TipoAsignacionLinea;
 }
 
 export interface DepartamentoValeCatalogSimple {
@@ -67,6 +75,7 @@ export interface UsuarioItem {
   rol: RolSimple;
   departamento: DepartamentoSimple | null;
   estado: EstadoUsuario;
+  fotoUrl?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas: LineaProduccionSimple[];
@@ -102,10 +111,12 @@ export interface CreateUserInput {
   password?: string;
   rolId: number;
   departamentoId?: number;
+  fotoUrl?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas?: number[];
   lineaProduccionIds?: number[];
+  lineasConfig?: LineaAsignacionConfig[];
   areasVale?: AreaValeAuth[];
   departamentosValeIds?: number[];
   excepciones?: Array<{ permisoId: number; accion: AccionExcepcionPermiso }>;
@@ -117,10 +128,12 @@ export interface UpdateUserInput {
   password?: string;
   rolId?: number;
   departamentoId?: number;
+  fotoUrl?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas?: number[];
   lineaProduccionIds?: number[];
+  lineasConfig?: LineaAsignacionConfig[];
   areasVale?: AreaValeAuth[];
   departamentosValeIds?: number[];
   excepciones?: Array<{ permisoId: number; accion: AccionExcepcionPermiso }>;

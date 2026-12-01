@@ -33,18 +33,22 @@ function formatFecha(fechaStr: string): string {
  * - ACCESORIOS (Derecha): NO | LISTADO | Fecha Req. | Estado | Línea | DIR | IND | BOL | Acciones
  */
 export function ListadosPendientesPage(): ReactNode {
-  const { user, hasPermission } = usePermissions();
+  const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
 
-  // Permisos efectivos para operaciones de piso
-  const canSeparar = hasPermission('listado:separar');
-  const canEntregar = hasPermission('listado:entregar');
-  const canDescontar = hasPermission('listado:descontar');
-  const canRetroceder = hasPermission('listado:retroceder');
-  const canCancelar = hasPermission('listado:cancelar');
-  const canEditar = hasPermission('listado:editar');
+  // Los almacenistas tienen la vista de Pendientes en modo informativo / consulta.
+  // Su operación activa (separar / entregar) se realiza exclusivamente en /listados/almacen.
+  const isAlmacenista = rol === 'ALMACENISTA';
 
-  const canInteract = canSeparar || canEntregar || canDescontar;
+  // Permisos efectivos para operaciones de piso en Pendientes
+  const canSeparar = !isAlmacenista && hasPermission('listado:separar');
+  const canEntregar = !isAlmacenista && hasPermission('listado:entregar');
+  const canDescontar = hasPermission('listado:descontar');
+  const canRetroceder = !isAlmacenista && hasPermission('listado:retroceder');
+  const canCancelar = !isAlmacenista && hasPermission('listado:cancelar');
+  const canEditar = !isAlmacenista && hasPermission('listado:editar');
+
+  const canInteract = !isAlmacenista && (canSeparar || canEntregar || canDescontar);
 
   const {
     items,
@@ -58,7 +62,7 @@ export function ListadosPendientesPage(): ReactNode {
     descontandoIds,
     triggerHighlight: streamTriggerHighlight,
   } = useListados({
-    fixedEstado: 'PENDIENTE,EN_PROCESO,SEPARADO,ENTREGADO_A_PRODUCCION',
+    fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     modoGlobal: true,
     customLimit: 1000,
   });
@@ -814,6 +818,8 @@ export function ListadosPendientesPage(): ReactNode {
         isOpen={isDetailOpen}
         onClose={() => setIsDetailOpen(false)}
         listado={selectedListado}
+        allowOperar={!isAlmacenista}
+        allowSeparar={!isAlmacenista}
         onEdit={(listado) => {
           setIsDetailOpen(false);
           handleOpenEditar(listado);

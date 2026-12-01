@@ -12,7 +12,6 @@ import { usePermissions } from '@/shared/hooks/use-permissions';
 import {
   UserStatusBadge,
   UserRoleBadge,
-  UserSegmentacionBadge,
 } from '../components/user-status-badge';
 import { UserCard } from '../components/user-card';
 import { UserDetailModal } from '../components/user-detail-modal';
@@ -121,16 +120,12 @@ export function UsersPage(): ReactNode {
   const adminPrimaryRole = roles.find((r) => r.codigo === 'ADMIN') || roles.find((r) => r.codigo === 'SUPER_ADMIN');
   const almacenistaRole = roles.find((r) => r.codigo === 'ALMACENISTA');
   const auditorRole = roles.find((r) => r.codigo === 'AUDITOR');
-  const registradorRole = roles.find((r) => r.codigo === 'REGISTRADOR');
 
   // Quick stats calculations for existing roles:
-  // Se utiliza statsPorRol proveniente del backend para que al filtrar por un rol específico (ej. REGISTRADOR),
-  // los contadores de los demás roles no se vayan a 0 en el Summary Bar.
   const totalSummary = statsPorRol?.TOTAL ?? total;
   const countAdmins = statsPorRol?.ADMIN ?? users.filter((u) => u.rol?.codigo === 'ADMIN' || u.rol?.codigo === 'SUPER_ADMIN').length;
   const countAlmacenistas = statsPorRol?.ALMACENISTA ?? users.filter((u) => u.rol?.codigo === 'ALMACENISTA').length;
   const countAuditores = statsPorRol?.AUDITOR ?? users.filter((u) => u.rol?.codigo === 'AUDITOR').length;
-  const countRegistradores = statsPorRol?.REGISTRADOR ?? users.filter((u) => u.rol?.codigo === 'REGISTRADOR').length;
 
   const handleCardRoleClick = (targetRolId?: number) => {
     if (!targetRolId) {
@@ -151,14 +146,22 @@ export function UsersPage(): ReactNode {
       header: 'Nombre Completo',
       render: (row) => (
         <div className="flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-sm shrink-0 border border-marca-primario/15">
-            {row.nombre
-              .split(' ')
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join('')
-              .toUpperCase()}
-          </div>
+          {row.fotoUrl ? (
+            <img
+              src={row.fotoUrl}
+              alt={row.nombre}
+              className="w-12 h-12 rounded-full object-cover border-2 border-marca-primario/25 shrink-0 shadow-xs"
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-full bg-marca-primario/10 text-marca-primario flex items-center justify-center font-bold text-base shrink-0 border border-marca-primario/15">
+              {row.nombre
+                .split(' ')
+                .map((n) => n[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+            </div>
+          )}
           <div className="min-w-0">
             <span className="font-semibold text-text-primary text-[15px] leading-tight block truncate font-sans">
               {row.nombre}
@@ -171,21 +174,6 @@ export function UsersPage(): ReactNode {
       key: 'rol',
       header: 'Rol',
       render: (row) => <UserRoleBadge rolCodigo={row.rol?.codigo} />,
-    },
-    {
-      key: 'segmentacion',
-      header: (
-        <span title="Frentes de material autorizados para Listados de Producción">
-          Listados
-        </span>
-      ),
-      render: (row) => (
-        <UserSegmentacionBadge
-          tipoSurtidoAlmacen={row.tipoSurtidoAlmacen}
-          tipoMaterialAuditor={row.tipoMaterialAuditor}
-          rolCodigo={row.rol?.codigo}
-        />
-      ),
     },
     {
       key: 'lineas',
@@ -204,15 +192,24 @@ export function UsersPage(): ReactNode {
 
         return (
           <ul className="space-y-0.5 py-1 text-xs">
-            {row.lineasAsignadas.map((l) => (
-              <li
-                key={l.id}
-                className="flex items-center gap-1.5 text-text-primary font-medium leading-tight"
-              >
-                <span className="w-1 h-1 rounded-full bg-text-muted shrink-0" />
-                <span>{l.nombre}</span>
-              </li>
-            ))}
+            {row.lineasAsignadas.map((l) => {
+              const isTitular = l.tipoAsignacion !== 'APOYO';
+              return (
+                <li
+                  key={l.id}
+                  className="flex items-center gap-1.5 font-medium leading-tight text-text-primary"
+                >
+                  {isTitular ? (
+                    <span className="text-marca-primario text-[11px] leading-none shrink-0" title="Línea propia">
+                      ★
+                    </span>
+                  ) : (
+                    <span className="w-1 h-1 rounded-full bg-text-muted shrink-0 mx-0.5" />
+                  )}
+                  <span>{l.nombre}</span>
+                </li>
+              );
+            })}
           </ul>
         );
       },
@@ -344,8 +341,8 @@ export function UsersPage(): ReactNode {
         </div>
       )}
 
-      {/* 5 Summary Stats Cards Replicating 08 Visual System (Total, Administradores, Almacenistas, Auditores, Registradores) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+      {/* 4 Summary Stats Cards (Total, Administradores, Almacenistas, Auditores) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* Total Card */}
         <button
           type="button"
@@ -431,28 +428,6 @@ export function UsersPage(): ReactNode {
               Auditores
             </span>
             <span className="text-xl font-bold text-text-primary font-sans leading-tight">{countAuditores}</span>
-          </div>
-        </button>
-
-        {/* Registradores Card */}
-        <button
-          type="button"
-          onClick={() => handleCardRoleClick(registradorRole?.id)}
-          className={`p-3.5 rounded-xl border bg-app-surface shadow-2xs flex items-center gap-3 text-left transition-all cursor-pointer hover:border-teal-500/60 hover:shadow-xs ${
-            rolId === registradorRole?.id
-              ? 'border-teal-500/70 ring-2 ring-teal-500/20 bg-teal-500/5'
-              : 'border-border'
-          }`}
-          title="Filtrar Registradores"
-        >
-          <div className="w-10 h-10 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-            <Icon name="edit_document" size="md" />
-          </div>
-          <div className="min-w-0">
-            <span className="text-2xs uppercase tracking-wider text-text-muted font-semibold block truncate">
-              Registradores
-            </span>
-            <span className="text-xl font-bold text-text-primary font-sans leading-tight">{countRegistradores}</span>
           </div>
         </button>
       </div>

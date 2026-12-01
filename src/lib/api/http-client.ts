@@ -132,8 +132,10 @@ async function request<T>(
     }
   }
 
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(!isFormData && { 'Content-Type': 'application/json' }),
     ...(options.headers as Record<string, string>),
   };
 
@@ -229,26 +231,32 @@ export const httpClient = {
   get: <T>(path: string, options?: CustomRequestInit) =>
     request<T>(path, { method: 'GET', ...options }),
 
-  post: <T>(path: string, body?: unknown, options?: CustomRequestInit) =>
-    request<T>(path, {
+  post: <T>(path: string, body?: unknown, options?: CustomRequestInit) => {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    return request<T>(path, {
       method: 'POST',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       ...options,
-    }),
+    });
+  },
 
-  put: <T>(path: string, body?: unknown, options?: CustomRequestInit) =>
-    request<T>(path, {
+  put: <T>(path: string, body?: unknown, options?: CustomRequestInit) => {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    return request<T>(path, {
       method: 'PUT',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       ...options,
-    }),
+    });
+  },
 
-  patch: <T>(path: string, body?: unknown, options?: CustomRequestInit) =>
-    request<T>(path, {
+  patch: <T>(path: string, body?: unknown, options?: CustomRequestInit) => {
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+    return request<T>(path, {
       method: 'PATCH',
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
       ...options,
-    }),
+    });
+  },
 
   delete: <T>(path: string, options?: CustomRequestInit) =>
     request<T>(path, { method: 'DELETE', ...options }),

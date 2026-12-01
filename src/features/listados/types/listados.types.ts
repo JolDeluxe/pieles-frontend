@@ -25,6 +25,8 @@ export type EstadoListado =
 
 export type AreaProduccion = 'BOTA' | 'ACCESORIOS';
 
+export type TipoAsignacionLinea = 'TITULAR' | 'APOYO';
+
 // ─── Entidades base ────────────────────────────────────────────────────────────
 
 export interface LineaProduccionSimple {
@@ -35,6 +37,7 @@ export interface LineaProduccionSimple {
   orden?: number;
   diasTolerancia?: number;
   estado?: string;
+  tipoAsignacion?: TipoAsignacionLinea;
 }
 
 export interface DepartamentoSimple {
@@ -222,6 +225,7 @@ export interface AlmacenistaResumenItem {
   id: number;
   usuario: string;
   nombre: string;
+  fotoUrl?: string | null;
   departamento: DepartamentoSimple;
   lineasAsignadas: LineaProduccionSimple[];
 }
