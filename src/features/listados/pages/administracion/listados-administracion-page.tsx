@@ -99,7 +99,7 @@ export function ListadosAdministracionPage(): ReactNode {
     reloadListados,
     setPage,
   } = useListados({
-    fixedEstado: 'PENDIENTE,SEPARADO,EN_PROCESO,ENTREGADO_A_PRODUCCION',
+    fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     customLimit: 1000,
   });
 

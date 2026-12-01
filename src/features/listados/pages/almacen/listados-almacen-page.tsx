@@ -49,7 +49,10 @@ export function ListadosAlmacenPage(): ReactNode {
     setPage,
     highlightedIds,
     entregandoIds,
-  } = useListados({ fixedEstado: 'PENDIENTE,SEPARADO' });
+  } = useListados({
+    fixedEstado: 'PENDIENTE,SEPARADO',
+    customLimit: 1000,
+  });
 
   const { todasLasLineas } = useLineasProduccion();
 

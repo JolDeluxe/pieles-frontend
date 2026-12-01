@@ -133,12 +133,11 @@ function ListadosIndexRedirect() {
   const { rol } = usePermissions();
   const session = useAuthSession();
 
-  // Si es el usuario admin (Super Admin) o entra a la app, redirigir a /listados/pendientes directamente
-  if (session.user?.usuario === 'admin' || rol === 'SUPER_ADMIN' || rol === 'ADMIN' || rol === 'VISUALIZADOR') {
+  if (session.user?.usuario === 'admin' || rol === 'SUPER_ADMIN' || rol === 'VISUALIZADOR') {
     return <Navigate to={ROUTES.LISTADOS_PENDIENTES} replace />;
   }
 
-  if (rol === 'AUDITOR') {
+  if (rol === 'ADMIN' || rol === 'AUDITOR') {
     return <Navigate to={ROUTES.LISTADOS_ADMINISTRACION} replace />;
   }
 
@@ -305,25 +304,30 @@ export const routes: RouteObject[] = [
               {
                 path: ROUTES.LISTADOS_ADMINISTRACION,
                 element: (
-                  <RequirePermission
-                    anyPermission={[
-                      PERMISOS.LISTADO_CREAR,
-                      PERMISOS.LISTADO_EDITAR,
-                      PERMISOS.LISTADO_CANCELAR,
-                      PERMISOS.LISTADO_DESCONTAR,
-                      PERMISOS.USUARIO_VER,
-                    ]}
+                  <RequireRole
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'AUDITOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
-                    {withSuspense(<ListadosAdministracionPage />)}
-                  </RequirePermission>
+                    <RequirePermission
+                      anyPermission={[
+                        PERMISOS.LISTADO_CREAR,
+                        PERMISOS.LISTADO_EDITAR,
+                        PERMISOS.LISTADO_CANCELAR,
+                        PERMISOS.LISTADO_DESCONTAR,
+                        PERMISOS.USUARIO_VER,
+                      ]}
+                      fallbackRoute={ROUTES.LISTADOS}
+                    >
+                      {withSuspense(<ListadosAdministracionPage />)}
+                    </RequirePermission>
+                  </RequireRole>
                 ),
               },
               {
                 path: ROUTES.LISTADOS_PENDIENTES,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'ALMACENISTA', 'AUDITOR', 'SUPERVISOR', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ALMACENISTA', 'VISUALIZADOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosPendientesPage />)}
@@ -345,7 +349,7 @@ export const routes: RouteObject[] = [
                 path: ROUTES.LISTADOS_ALMACEN,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ALMACENISTA', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ALMACENISTA']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosAlmacenPage />)}
@@ -360,7 +364,7 @@ export const routes: RouteObject[] = [
                 path: ROUTES.LISTADOS_HISTORIAL,
                 element: (
                   <RequireRole
-                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'AUDITOR', 'VISUALIZADOR']}
+                    allowedRoles={['SUPER_ADMIN', 'ADMIN', 'SUPERVISOR', 'AUDITOR']}
                     fallbackRoute={ROUTES.LISTADOS}
                   >
                     {withSuspense(<ListadosHistorialPage />)}

@@ -63,29 +63,38 @@ export function ListadosNav({ className }: { className?: string }) {
   const isAlmacenista = rol === 'ALMACENISTA';
   const isAuditor = rol === 'AUDITOR';
   const isOnlyAdmin = rol === 'ADMIN';
+  const isSuperAdmin = rol === 'SUPER_ADMIN';
+  const isVisualizador = rol === 'VISUALIZADOR';
+
   const canVerAlmacen =
     !isAuditor &&
     !isOnlyAdmin &&
-    (isAlmacenista || isAdmin || rol === 'VISUALIZADOR' || hasPermission('listado:separar') || hasPermission('listado:entregar'));
-  const canAuditar = !isAlmacenista && (canDescontar || isAuditor || isAdmin || rol === 'VISUALIZADOR');
+    !isVisualizador &&
+    (isAlmacenista || isSuperAdmin || hasPermission('listado:entregar'));
+  const canAuditar = !isAlmacenista && !isVisualizador && (canDescontar || isAuditor || isAdmin);
+  const canVerPendientes = isAlmacenista || isSuperAdmin || isVisualizador;
+  const canVerAdministracion = !isVisualizador && (canCrear || canAuditar);
 
-  // Orden canónico basado en permisos efectivos:
-  // - Administración: Combina creación/edición y auditoría (descuento en sistema)
-  // - Almacén: Solo para almacén y administración (excluyendo estrictamente al auditor)
-  // - Pendientes: Operativo / consulta
-  // - Historial: Para roles con acceso a historial (excluyendo almacenistas)
+  // Orden canónico basado en rol y permisos efectivos:
+  // - Administración: AUDITOR, ADMIN, SUPER_ADMIN (oculta para ALMACENISTA y VISUALIZADOR)
+  // - Almacén: ALMACENISTA y SUPER_ADMIN
+  // - Pendientes: Solo ALMACENISTA, SUPER_ADMIN y VISUALIZADOR
+  // - Por Almacenistas: Todos excepto ALMACENISTA
+  // - Historial: Todos excepto ALMACENISTA y VISUALIZADOR
   const tabIds: string[] = [];
-  if (canCrear || canAuditar) {
+  if (canVerAdministracion) {
     tabIds.push('administracion');
   }
   if (canVerAlmacen) {
     tabIds.push('almacen');
   }
-  tabIds.push('pendientes');
+  if (canVerPendientes) {
+    tabIds.push('pendientes');
+  }
   if (!isAlmacenista) {
     tabIds.push('almacenistas');
   }
-  if (!isAlmacenista) {
+  if (!isAlmacenista && !isVisualizador) {
     tabIds.push('historial');
   }
 
