@@ -31,4 +31,9 @@ export interface NavItem {
   isDivider?: boolean;
   /** Contador numérico para badges de alerta/notificación en el layout */
   badgeCount?: number;
+  /** Desglose opcional de contadores (ej. Por Afectar / Por Descontar en Listados) */
+  badgeBreakdown?: {
+    porAfectar: number;
+    porDescontar: number;
+  };
 }

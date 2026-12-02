@@ -32,9 +32,15 @@ export const listadosApi = {
     return httpClient.get<ApiResponse<number[]>>('/listados/anios');
   },
 
-  getAuditoriaCount: async (): Promise<number> => {
-    const response = await httpClient.get<ApiResponse<{ count: number }>>('/listados/auditoria/count');
-    return response.data?.count ?? 0;
+  getAuditoriaCount: async (): Promise<{ porAfectar: number; porDescontar: number; count: number }> => {
+    const response = await httpClient.get<
+      ApiResponse<{ porAfectar: number; porDescontar: number; count: number }>
+    >('/listados/auditoria/count');
+    return {
+      porAfectar: response.data?.porAfectar ?? 0,
+      porDescontar: response.data?.porDescontar ?? 0,
+      count: response.data?.count ?? 0,
+    };
   },
 
   // ─── Creación y edición (solo en PENDIENTE) ───────────────────────────────

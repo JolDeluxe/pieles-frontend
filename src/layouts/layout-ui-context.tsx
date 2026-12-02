@@ -12,8 +12,10 @@ export interface LayoutUIState {
   /** Modo pantalla completa para proyección en planta (oculta layout) */
   fullscreenMode: boolean;
   setFullscreenMode: (value: boolean) => void;
-  /** Contadores de auditoría (registros listos para descontar en ERP) */
+  /** Contadores de auditoría (registros pendientes por afectar / descontar en ERP) */
   listadosAuditoriaCount: number;
+  listadosPorAfectarCount: number;
+  listadosPorDescontarCount: number;
   valesAuditoriaCount: number;
   refreshAuditorCounts: () => Promise<void>;
 }
@@ -33,7 +35,13 @@ export function LayoutUIProvider({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [fullscreenMode, setFullscreenMode] = useState(false);
 
-  const { listadosAuditoriaCount, valesAuditoriaCount, refreshAuditorCounts } = useAuditorCounts();
+  const {
+    listadosAuditoriaCount,
+    listadosPorAfectarCount,
+    listadosPorDescontarCount,
+    valesAuditoriaCount,
+    refreshAuditorCounts,
+  } = useAuditorCounts();
 
   const toggleSidebar = () => {
     setSidebarExpanded((prev: boolean) => {
@@ -58,6 +66,8 @@ export function LayoutUIProvider({ children }: { children: ReactNode }) {
         fullscreenMode,
         setFullscreenMode,
         listadosAuditoriaCount,
+        listadosPorAfectarCount,
+        listadosPorDescontarCount,
         valesAuditoriaCount,
         refreshAuditorCounts,
       }}

@@ -21,21 +21,27 @@ import type { ValeEventoPayload } from '@/features/vales/types/vales-events.type
 export function useAuditorCounts() {
   const { user, hasPermission } = usePermissions();
 
+  const canSepararListados = hasPermission('listado:separar');
   const canDescontarListados = hasPermission('listado:descontar');
+  const canAuditarListados = canSepararListados || canDescontarListados;
   const canDescontarVales = hasPermission('vale:descontar');
 
-  const [listadosCount, setListadosCount] = useState<number | null>(null);
+  const [listadosCounts, setListadosCounts] = useState<{
+    porAfectar: number;
+    porDescontar: number;
+    count: number;
+  } | null>(null);
   const [valesCount, setValesCount] = useState<number | null>(null);
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const fetchCounts = useCallback(async () => {
-    if (!canDescontarListados) {
-      setListadosCount(0);
+    if (!canAuditarListados) {
+      setListadosCounts({ porAfectar: 0, porDescontar: 0, count: 0 });
     } else {
       try {
         const c = await listadosApi.getAuditoriaCount();
-        setListadosCount(c);
+        setListadosCounts(c);
       } catch (err) {
         console.error('Error al obtener conteo de auditoría de listados:', err);
       }
@@ -51,7 +57,7 @@ export function useAuditorCounts() {
         console.error('Error al obtener conteo de auditoría de vales:', err);
       }
     }
-  }, [canDescontarListados, canDescontarVales]);
+  }, [canAuditarListados, canDescontarVales]);
 
   const debouncedRefresh = useCallback(() => {
     if (debounceTimerRef.current) {
@@ -65,7 +71,7 @@ export function useAuditorCounts() {
   // Carga inicial y ciclo de vida de sesión
   useEffect(() => {
     if (!user) {
-      setListadosCount(0);
+      setListadosCounts({ porAfectar: 0, porDescontar: 0, count: 0 });
       setValesCount(0);
       return;
     }
@@ -105,8 +111,10 @@ export function useAuditorCounts() {
 
   // Escuchar eventos SSE de Listados
   useListadosStreamListener((event: ListadoEventoPayload) => {
-    if (!canDescontarListados) return;
+    if (!canAuditarListados) return;
     const eventosRelevantes = [
+      'LISTADO_CREADO',
+      'FRENTE_SEPARADO',
       'FRENTE_ENTREGADO',
       'FRENTE_DESCONTADO',
       'FRENTE_RETROCEDIDO',
@@ -134,7 +142,9 @@ export function useAuditorCounts() {
   });
 
   return {
-    listadosAuditoriaCount: listadosCount ?? 0,
+    listadosAuditoriaCount: listadosCounts?.count ?? 0,
+    listadosPorAfectarCount: listadosCounts?.porAfectar ?? 0,
+    listadosPorDescontarCount: listadosCounts?.porDescontar ?? 0,
     valesAuditoriaCount: valesCount ?? 0,
     refreshAuditorCounts: fetchCounts,
   };

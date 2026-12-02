@@ -49,7 +49,7 @@ const ALL_TABS: Record<string, TabItem> = {
  */
 export function ListadosNav({ className }: { className?: string }) {
   const { hasPermission, rol, isAdmin } = usePermissions();
-  const { listadosAuditoriaCount } = useLayoutUI();
+  const { listadosPorAfectarCount, listadosPorDescontarCount } = useLayoutUI();
 
   const canVer = hasPermission('listado:ver');
   const canCrear = hasPermission('listado:crear');
@@ -127,12 +127,24 @@ export function ListadosNav({ className }: { className?: string }) {
     >
       <span className="inline-flex items-center gap-1.5">
         <span>{tab.label}</span>
-        {tab.id === 'administracion' && canAuditar && listadosAuditoriaCount > 0 && (
-          <span
-            className="inline-flex items-center justify-center bg-danger text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-2xs leading-none"
-            title={`${listadosAuditoriaCount} listos para descontar en ERP`}
-          >
-            {listadosAuditoriaCount > 10 ? '+10' : listadosAuditoriaCount}
+        {tab.id === 'administracion' && canAuditar && (listadosPorAfectarCount > 0 || listadosPorDescontarCount > 0) && (
+          <span className="inline-flex items-center gap-1">
+            {listadosPorAfectarCount > 0 && (
+              <span
+                className="inline-flex items-center justify-center bg-yellow-500 text-slate-950 text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-2xs leading-none tabular-nums"
+                title={`${listadosPorAfectarCount} por afectar`}
+              >
+                {listadosPorAfectarCount}
+              </span>
+            )}
+            {listadosPorDescontarCount > 0 && (
+              <span
+                className="inline-flex items-center justify-center bg-purple-600 text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-2xs leading-none tabular-nums"
+                title={`${listadosPorDescontarCount} listos para descontar en ERP`}
+              >
+                {listadosPorDescontarCount}
+              </span>
+            )}
           </span>
         )}
       </span>

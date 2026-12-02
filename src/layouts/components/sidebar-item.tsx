@@ -25,8 +25,15 @@ export function SidebarItem({ item }: SidebarItemProps) {
   );
 
   const [isOpen, setIsOpen] = useState(isActiveChild);
-  const hasBadge = typeof item.badgeCount === 'number' && item.badgeCount > 0;
-  const badgeLabel = item.badgeCount && item.badgeCount > 10 ? '+10' : item.badgeCount?.toString();
+  const porAfectar = item.badgeBreakdown?.porAfectar ?? 0;
+  const porDescontar = item.badgeBreakdown?.porDescontar ?? 0;
+  const hasBreakdown = Boolean(item.badgeBreakdown) && (porAfectar > 0 || porDescontar > 0);
+  const hasBadge = hasBreakdown || (typeof item.badgeCount === 'number' && item.badgeCount > 0);
+  const totalBadge = hasBreakdown ? porAfectar + porDescontar : (item.badgeCount ?? 0);
+  const badgeLabel = totalBadge.toString();
+  const collapsedBadgeTitle = hasBreakdown
+    ? `Por afectar: ${porAfectar} | Por descontar: ${porDescontar}`
+    : `${totalBadge} listos para descontar en ERP`;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -72,10 +79,31 @@ export function SidebarItem({ item }: SidebarItemProps) {
             {item.name}
           </span>
 
-          {hasBadge && sidebarExpanded && (
+          {hasBadge && sidebarExpanded && hasBreakdown && (
+            <span className="ml-auto inline-flex items-center gap-1 shrink-0">
+              {porAfectar > 0 && (
+                <span
+                  className="inline-flex items-center justify-center bg-yellow-500 text-slate-950 text-[11px] font-bold rounded-full min-w-5 h-5 px-1.5 shadow-xs tabular-nums"
+                  title={`${porAfectar} por afectar`}
+                >
+                  {porAfectar}
+                </span>
+              )}
+              {porDescontar > 0 && (
+                <span
+                  className="inline-flex items-center justify-center bg-purple-600 text-white text-[11px] font-bold rounded-full min-w-5 h-5 px-1.5 shadow-xs tabular-nums"
+                  title={`${porDescontar} listos para descontar en ERP`}
+                >
+                  {porDescontar}
+                </span>
+              )}
+            </span>
+          )}
+
+          {hasBadge && sidebarExpanded && !hasBreakdown && (
             <span
-              className="ml-auto inline-flex items-center justify-center bg-danger text-white text-[11px] font-bold rounded-full min-w-5 h-5 px-1.5 shadow-xs shrink-0"
-              title={`${item.badgeCount} listos para descontar en ERP`}
+              className="ml-auto inline-flex items-center justify-center bg-danger text-white text-[11px] font-bold rounded-full min-w-5 h-5 px-1.5 shadow-xs shrink-0 tabular-nums"
+              title={collapsedBadgeTitle}
             >
               {badgeLabel}
             </span>
@@ -83,8 +111,8 @@ export function SidebarItem({ item }: SidebarItemProps) {
 
           {hasBadge && !sidebarExpanded && (
             <span
-              className="absolute top-1.5 right-2 inline-flex items-center justify-center bg-danger text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-xs leading-none"
-              title={`${item.badgeCount} listos para descontar en ERP`}
+              className="absolute top-1.5 right-2 inline-flex items-center justify-center bg-danger text-white text-[10px] font-bold rounded-full min-w-4 h-4 px-1 shadow-xs leading-none tabular-nums"
+              title={collapsedBadgeTitle}
             >
               {badgeLabel}
             </span>

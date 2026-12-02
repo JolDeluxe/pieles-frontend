@@ -28,7 +28,13 @@ function DashboardLayoutContent({
   const session = useAuthSession();
 
   const { can, rol } = usePermissions();
-  const { fullscreenMode, listadosAuditoriaCount, valesAuditoriaCount } = useLayoutUI();
+  const {
+    fullscreenMode,
+    listadosAuditoriaCount,
+    listadosPorAfectarCount,
+    listadosPorDescontarCount,
+    valesAuditoriaCount,
+  } = useLayoutUI();
 
   const user = userProp !== undefined ? userProp : session.user;
   const onLogout = onLogoutProp ?? session.logout;
@@ -43,7 +49,14 @@ function DashboardLayoutContent({
     return true;
   }).map((item) => {
     if (item.id === 'listados') {
-      return { ...item, badgeCount: listadosAuditoriaCount };
+      return {
+        ...item,
+        badgeCount: listadosAuditoriaCount,
+        badgeBreakdown: {
+          porAfectar: listadosPorAfectarCount,
+          porDescontar: listadosPorDescontarCount,
+        },
+      };
     }
     if (item.id === 'vales') {
       return { ...item, badgeCount: valesAuditoriaCount };
