@@ -7,6 +7,8 @@ import { Select } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Icon } from '@/components/ui/icon';
 import { listadosApi } from '../api/listados-api';
+import { PERMISOS } from '@/config/permissions';
+import { usePermissions } from '@/shared/hooks/use-permissions';
 import type {
   ListadoItem,
   CreateListadoInput,
@@ -53,6 +55,8 @@ export function ListadoFormModal({
   departamentos,
   onSuccess,
 }: ListadoFormModalProps): ReactNode {
+  const { rol, can } = usePermissions();
+  const isAuditorWithEditPermission = rol === 'AUDITOR' && can(PERMISOS.LISTADO_EDITAR);
   const isEditing = Boolean(listado);
   const isListadoDescontado = Boolean(
     isEditing &&
@@ -63,8 +67,12 @@ export function ListadoFormModal({
           listado.frentes.every((f) => f.estado === 'DESCONTADO'))),
   );
   const isListadoCancelado = Boolean(isEditing && listado && listado.estado === 'CANCELADO');
-  const isBloqueadoParaEdicion = isListadoDescontado || isListadoCancelado;
+  const isFechaBloqueadaAuditor = Boolean(
+    isEditing && isAuditorWithEditPermission && listado?.fechaRequeridaBloqueada,
+  );
+  const isBloqueadoParaEdicion = isListadoDescontado || isListadoCancelado || isFechaBloqueadaAuditor;
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [confirmarCambioAuditor, setConfirmarCambioAuditor] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Modo de registro: Individual vs Varios a la vez
@@ -101,6 +109,7 @@ export function ListadoFormModal({
       setEditingCartItemId(null);
       setModoRegistro('INDIVIDUAL');
       setShowConfirmDescartar(false);
+      setConfirmarCambioAuditor(false);
       setGuardandoProgreso(null);
       return;
     }
@@ -342,10 +351,23 @@ export function ListadoFormModal({
   };
 
   // Submit modo individual
-  const handleSubmitIndividual = async (e: FormEvent) => {
-    e.preventDefault();
+  const handleSubmitIndividual = async (e?: FormEvent, confirmarFecha = false) => {
+    e?.preventDefault();
     if (lineaProduccionId === 0) {
       setError('Debes seleccionar una línea de producción.');
+      return;
+    }
+
+    const fechaActual = listado?.fechaRequerida.includes('T')
+      ? listado.fechaRequerida.slice(0, 10)
+      : listado?.fechaRequerida;
+    const cambiaFechaRequerida = Boolean(isEditing && fechaActual && fechaRequerida !== fechaActual);
+    if (isFechaBloqueadaAuditor && cambiaFechaRequerida) {
+      setError('Ya no se podrá realizar el cambio de fecha.');
+      return;
+    }
+    if (isAuditorWithEditPermission && cambiaFechaRequerida && !confirmarFecha) {
+      setConfirmarCambioAuditor(true);
       return;
     }
 
@@ -358,9 +380,7 @@ export function ListadoFormModal({
         if (numeroListado.trim() !== listado.numeroListado) {
           payload.numeroListado = numeroListado.trim();
         }
-        const fechaSoloActual = listado.fechaRequerida.includes('T')
-          ? listado.fechaRequerida.slice(0, 10)
-          : listado.fechaRequerida;
+        const fechaSoloActual = fechaActual;
         if (fechaRequerida !== fechaSoloActual) {
           payload.fechaRequerida = fechaRequerida;
         }
@@ -444,12 +464,21 @@ export function ListadoFormModal({
           type="date"
           required
           value={fechaRequerida}
-          onChange={(e) => setFechaRequerida(e.target.value)}
-          disabled={isFormDisabled}
+          onChange={(e) => {
+            setFechaRequerida(e.target.value);
+            setConfirmarCambioAuditor(false);
+          }}
+          disabled={isFormDisabled || isFechaBloqueadaAuditor}
         />
-        <p className="text-2xs text-text-muted">
-          Fecha en que se requiere el material para producción.
-        </p>
+        {isFechaBloqueadaAuditor ? (
+          <p className="text-2xs font-medium text-warning-text">
+            Fecha bloqueada. Ya no se podrá realizar el cambio de fecha.
+          </p>
+        ) : (
+          <p className="text-2xs text-text-muted">
+            Fecha en que se requiere el material para producción.
+          </p>
+        )}
       </div>
 
       {/* Línea de Producción */}
@@ -574,6 +603,12 @@ export function ListadoFormModal({
 
               {renderCamposFormulario()}
 
+              {confirmarCambioAuditor && (
+                <div className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-text" role="alert">
+                  <p className="font-semibold">Ya no se podrá realizar el cambio de fecha.</p>
+                </div>
+              )}
+
               {error && (
                 <p className="text-xs text-danger font-medium bg-danger/5 border border-danger/20 rounded-lg px-3 py-2">
                   {error}
@@ -585,6 +620,11 @@ export function ListadoFormModal({
               <Button type="button" variant="cancelar" onClick={handleRequestClose} disabled={isSubmitting}>
                 Cancelar
               </Button>
+              {confirmarCambioAuditor && (
+                <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => void handleSubmitIndividual(undefined, true)}>
+                  Confirmar
+                </Button>
+              )}
               <Button type="submit" variant="guardar" disabled={isSubmitting || isBloqueadoParaEdicion}>
                 {isSubmitting ? (
                   <>

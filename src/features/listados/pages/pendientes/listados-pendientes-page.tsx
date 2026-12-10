@@ -55,6 +55,9 @@ export function ListadosPendientesPage(): ReactNode {
     pagination,
     isLoading,
     error,
+    contadores,
+    contadoresLoading,
+    contadoresError,
     reloadListados,
     setPage,
     highlightedIds,
@@ -65,6 +68,7 @@ export function ListadosPendientesPage(): ReactNode {
     fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     modoGlobal: true,
     customLimit: 1000,
+    vistaContador: 'PENDIENTES',
   });
 
   const { todasLasLineas, departamentos } = useLineasProduccion();
@@ -180,6 +184,7 @@ export function ListadosPendientesPage(): ReactNode {
   };
 
   const handleOpenEditar = (listado: ListadoItem) => {
+    if (rol === 'AUDITOR' && listado.fechaRequeridaBloqueada) return;
     setSelectedListado(listado);
     setIsFormOpen(true);
   };
@@ -771,6 +776,9 @@ export function ListadosPendientesPage(): ReactNode {
         accesoriosItems={accesoriosItems}
         formatFecha={formatFecha}
         isLoading={isLoading}
+        contadores={contadores}
+        contadoresLoading={contadoresLoading}
+        contadoresError={contadoresError}
         page={pagination.page}
         limit={pagination.limit}
         emptyMessage="Sin listados pendientes"

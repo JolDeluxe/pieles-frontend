@@ -81,7 +81,7 @@ export function ListadosAdministracionPage(): ReactNode {
     }
   };
 
-  const { user, hasPermission } = usePermissions();
+  const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver') || hasPermission('listado:crear');
   const canCrear = hasPermission('listado:crear');
   const canEditar = hasPermission('listado:editar');
@@ -90,17 +90,26 @@ export function ListadosAdministracionPage(): ReactNode {
   const canDescontar = hasPermission('listado:descontar'); // Descontado de Sistema
   const canRetroceder = hasPermission('listado:retroceder');
   const canCancelar = hasPermission('listado:cancelar');
+  const vistaContador = activeTab === 'por-afectar'
+    ? 'ADMIN_POR_AFECTAR'
+    : activeTab === 'por-descontar'
+      ? 'ADMIN_POR_DESCONTAR'
+      : 'ADMIN_TODO';
 
   const {
     items,
     pagination,
     isLoading,
     error,
+    contadores,
+    contadoresLoading,
+    contadoresError,
     reloadListados,
     setPage,
   } = useListados({
     fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     customLimit: 1000,
+    vistaContador,
   });
 
   const { departamentos, todasLasLineas } = useLineasProduccion();
@@ -181,6 +190,7 @@ export function ListadosAdministracionPage(): ReactNode {
   };
 
   const handleOpenEdit = (listado: ListadoItem) => {
+    if (rol === 'AUDITOR' && listado.fechaRequeridaBloqueada) return;
     setFormListado(listado);
     setIsFormOpen(true);
   };
@@ -693,6 +703,9 @@ export function ListadosAdministracionPage(): ReactNode {
         accesoriosItems={accesoriosItems}
         formatFecha={formatFecha}
         isLoading={isLoading}
+        contadores={contadores}
+        contadoresLoading={contadoresLoading}
+        contadoresError={contadoresError}
         page={pagination.page}
         limit={pagination.limit}
         highlightedListadoId={highlightedListadoId}

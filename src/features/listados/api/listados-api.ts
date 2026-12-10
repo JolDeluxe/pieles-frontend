@@ -13,6 +13,7 @@ import type {
   BatchOperarInput,
   BatchOperarResponse,
   AlmacenistaResumenItem,
+  ListadosContadores,
 } from '../types/listados.types';
 
 export const listadosApi = {
@@ -21,6 +22,12 @@ export const listadosApi = {
   getListados: async (filters?: ListadoFilters): Promise<ApiResponse<ListadosListResponse>> => {
     return httpClient.get<ApiResponse<ListadosListResponse>>('/listados', {
       params: filters as Record<string, unknown> | undefined,
+    });
+  },
+
+  getContadores: async (filters: ListadoFilters): Promise<ApiResponse<ListadosContadores>> => {
+    return httpClient.get<ApiResponse<ListadosContadores>>('/listados/contadores', {
+      params: filters as Record<string, unknown>,
     });
   },
 

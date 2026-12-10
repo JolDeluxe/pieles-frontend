@@ -163,6 +163,14 @@ export function UserDetailModal({
               <UserRoleBadge rolCodigo={user.rol?.codigo} />
             </div>
           </div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 gap-1 hover:bg-app-surface-muted/30 transition-colors">
+            <span className="text-xs uppercase tracking-wider font-semibold text-text-muted">Fecha de nacimiento</span>
+            <span className="text-sm font-medium text-text-primary">
+              {user.fechaDeNacimiento
+                ? new Date(`${user.fechaDeNacimiento.slice(0, 10)}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })
+                : 'No registrada'}
+            </span>
+          </div>
         </div>
 
         {/* Bloque Especial: Líneas Autorizadas para Almacenistas */}

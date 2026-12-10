@@ -23,6 +23,29 @@ import type {
 
 import { useAuth } from '@/features/auth/hooks/use-auth';
 
+const MESES_NACIMIENTO = [
+  { valor: '01', nombre: 'Enero' },
+  { valor: '02', nombre: 'Febrero' },
+  { valor: '03', nombre: 'Marzo' },
+  { valor: '04', nombre: 'Abril' },
+  { valor: '05', nombre: 'Mayo' },
+  { valor: '06', nombre: 'Junio' },
+  { valor: '07', nombre: 'Julio' },
+  { valor: '08', nombre: 'Agosto' },
+  { valor: '09', nombre: 'Septiembre' },
+  { valor: '10', nombre: 'Octubre' },
+  { valor: '11', nombre: 'Noviembre' },
+  { valor: '12', nombre: 'Diciembre' },
+] as const;
+
+type FechaNacimientoPartes = { dia: string; mes: string; anio: string };
+
+function obtenerPartesFechaNacimiento(fecha?: string | null): FechaNacimientoPartes {
+  if (!fecha) return { dia: '', mes: '', anio: '' };
+  const [anio = '', mes = '', dia = ''] = fecha.slice(0, 10).split('-');
+  return { dia, mes, anio };
+}
+
 export interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -210,6 +233,29 @@ export function UserFormModal({
   const isEditing = Boolean(user);
 
   const [nombre, setNombre] = useState<string>('');
+  const [fechaNacimientoPartes, setFechaNacimientoPartes] = useState<FechaNacimientoPartes>({ dia: '', mes: '', anio: '' });
+  const fechaDeNacimiento = fechaNacimientoPartes.anio && fechaNacimientoPartes.mes && fechaNacimientoPartes.dia
+    ? `${fechaNacimientoPartes.anio}-${fechaNacimientoPartes.mes}-${fechaNacimientoPartes.dia}`
+    : '';
+  const hayFechaNacimientoParcial = Object.values(fechaNacimientoPartes).some(Boolean)
+    && Object.values(fechaNacimientoPartes).some((parte) => !parte);
+  const [fechaHoy] = useState(() => new Date());
+  const anioActual = fechaHoy.getFullYear();
+  const mesActual = fechaHoy.getMonth() + 1;
+  const diaActual = fechaHoy.getDate();
+  const aniosNacimiento = useMemo(
+    () => Array.from({ length: anioActual - 1899 }, (_, index) => String(anioActual - index)),
+    [anioActual],
+  );
+  const diasEnMesSeleccionado = fechaNacimientoPartes.mes
+    ? new Date(Number(fechaNacimientoPartes.anio || 2000), Number(fechaNacimientoPartes.mes), 0).getDate()
+    : 31;
+  const maximoDiaPermitido = fechaNacimientoPartes.anio === String(anioActual)
+    ? (Number(fechaNacimientoPartes.mes) < mesActual
+        ? diasEnMesSeleccionado
+        : Number(fechaNacimientoPartes.mes) === mesActual ? diaActual : 0)
+    : diasEnMesSeleccionado;
+  const diasNacimiento = Array.from({ length: maximoDiaPermitido }, (_, index) => String(index + 1).padStart(2, '0'));
   const [password, setPassword] = useState<string>('');
   const [fotoFile, setFotoFile] = useState<File | null>(null);
   const [fotoPreview, setFotoPreview] = useState<string | null>(null);
@@ -264,6 +310,7 @@ export function UserFormModal({
       const targetPielesId = pielesDepto?.id || currentUser?.departamentoId || departamentos[0]?.id;
       if (user) {
         setNombre(user.nombre);
+        setFechaNacimientoPartes(obtenerPartesFechaNacimiento(user.fechaDeNacimiento));
         setPassword('');
         setFotoFile(null);
         setFotoPreview(user.fotoUrl || null);
@@ -320,6 +367,7 @@ export function UserFormModal({
           });
       } else {
         setNombre('');
+        setFechaNacimientoPartes({ dia: '', mes: '', anio: '' });
         setPassword('');
         setFotoFile(null);
         setFotoPreview(null);
@@ -353,6 +401,34 @@ export function UserFormModal({
       setAreasVale([]);
       setDepartamentosValeIds([]);
     }
+  };
+
+  const handleFechaNacimientoParte = (parte: keyof FechaNacimientoPartes, valor: string) => {
+    setError(null);
+    setFechaNacimientoPartes((actual) => {
+      const siguiente = { ...actual, [parte]: valor };
+      if (
+        siguiente.anio === String(anioActual)
+        && Number(siguiente.mes) > mesActual
+        && (parte === 'anio' || parte === 'mes')
+      ) {
+        siguiente.mes = '';
+        siguiente.dia = '';
+      }
+
+      if (siguiente.mes && siguiente.dia) {
+        const diasDelMes = new Date(Number(siguiente.anio || 2000), Number(siguiente.mes), 0).getDate();
+        const limiteHoy = siguiente.anio === String(anioActual) && Number(siguiente.mes) === mesActual
+          ? diaActual
+          : diasDelMes;
+        const ultimoDia = Math.min(diasDelMes, limiteHoy);
+        if (Number(siguiente.dia) > ultimoDia) {
+          siguiente.dia = String(ultimoDia).padStart(2, '0');
+        }
+      }
+
+      return siguiente;
+    });
   };
 
   /**
@@ -401,6 +477,10 @@ export function UserFormModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (hayFechaNacimientoParcial) {
+      setError('Completa día, mes y año de nacimiento, o deja los tres campos vacíos.');
+      return;
+    }
     setIsSubmitting(true);
     setError(null);
 
@@ -430,6 +510,7 @@ export function UserFormModal({
       if (isEditing && user) {
         const payload: UpdateUserInput = {
           nombre: nombre.trim(),
+          fechaDeNacimiento: fechaDeNacimiento || null,
           rolId,
           departamentoId: departamentoId || undefined,
           tipoSurtidoAlmacen: tipoSurtidoCalculado,
@@ -462,6 +543,7 @@ export function UserFormModal({
       } else {
         const payload: CreateUserInput = {
           nombre: nombre.trim(),
+          fechaDeNacimiento: fechaDeNacimiento || null,
           password: password && password.trim() !== '' ? password.trim() : undefined,
           rolId,
           departamentoId: departamentoId || undefined,
@@ -607,6 +689,85 @@ export function UserFormModal({
               onChange={(e) => setNombre(e.target.value)}
             />
           </div>
+
+          <section className="rounded-2xl border border-border bg-app-surface-muted/45 p-4 sm:p-5">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-primary/10 text-brand-primary">
+                <Icon name="cake" size="22px" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="fechaNacimientoDia" className="text-sm font-bold text-text-primary">Fecha de nacimiento</Label>
+                <p className="mt-0.5 text-xs leading-relaxed text-text-muted">Opcional. Se usará para mostrar el cumpleaños en Proyección.</p>
+              </div>
+              {fechaDeNacimiento && (
+                <button
+                  type="button"
+                  onClick={() => setFechaNacimientoPartes({ dia: '', mes: '', anio: '' })}
+                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:bg-app-surface hover:text-danger"
+                >
+                  Limpiar
+                </button>
+              )}
+            </div>
+
+            <div className="mt-5 grid grid-cols-[0.8fr_1.35fr_1fr] gap-2.5 sm:gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="fechaNacimientoDia" className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Día</Label>
+                <Select
+                  id="fechaNacimientoDia"
+                  value={fechaNacimientoPartes.dia}
+                  onChange={(e) => handleFechaNacimientoParte('dia', e.target.value)}
+                  aria-label="Día de nacimiento"
+                >
+                  <option value="">Día</option>
+                  {diasNacimiento.map((dia) => <option key={dia} value={dia}>{Number(dia)}</option>)}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="fechaNacimientoMes" className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Mes</Label>
+                <Select
+                  id="fechaNacimientoMes"
+                  value={fechaNacimientoPartes.mes}
+                  onChange={(e) => handleFechaNacimientoParte('mes', e.target.value)}
+                  aria-label="Mes de nacimiento"
+                >
+                  <option value="">Mes</option>
+                  {MESES_NACIMIENTO.map((mes) => (
+                    <option
+                      key={mes.valor}
+                      value={mes.valor}
+                      disabled={fechaNacimientoPartes.anio === String(anioActual) && Number(mes.valor) > mesActual}
+                    >
+                      {mes.nombre}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="fechaNacimientoAnio" className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Año</Label>
+                <Select
+                  id="fechaNacimientoAnio"
+                  value={fechaNacimientoPartes.anio}
+                  onChange={(e) => handleFechaNacimientoParte('anio', e.target.value)}
+                  aria-label="Año de nacimiento"
+                >
+                  <option value="">Año</option>
+                  {aniosNacimiento.map((anio) => <option key={anio} value={anio}>{anio}</option>)}
+                </Select>
+              </div>
+            </div>
+
+            {hayFechaNacimientoParcial ? (
+              <p role="status" className="mt-3 text-xs font-medium text-warning-text">Completa los tres campos para guardar la fecha.</p>
+            ) : fechaDeNacimiento ? (
+              <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-brand-primary/10 bg-app-surface px-3.5 py-3">
+                <Icon name="event_available" size="18px" className="shrink-0 text-brand-primary" />
+                <p className="text-sm font-semibold text-text-primary">
+                  {new Date(`${fechaDeNacimiento}T00:00:00`).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' })}
+                </p>
+              </div>
+            ) : null}
+          </section>
 
           {/* Password (Optional on edit, mandatory on create) */}
           <div className="space-y-1.5">

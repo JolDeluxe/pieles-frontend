@@ -2,12 +2,15 @@ import { useState, useEffect, useCallback, useTransition, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { listadosApi } from '../api/listados-api';
 import { useListadosStreamListener } from '../context/listados-stream-context';
+import { obtenerFechaLocalReferencia } from '../utils/semaforo-listado';
 import type { ListadoEventoPayload } from '../types/listados-events.types';
 import type {
   ListadoItem,
   ListadoFilters,
   EstadoListado,
   PaginationMeta,
+  ListadosContadores,
+  VistaContadorListado,
 } from '../types/listados.types';
 
 const DEFAULT_PAGINATION: PaginationMeta = {
@@ -38,9 +41,19 @@ interface UseListadosOptions {
   fixedFechaHasta?: string;
   customLimit?: number;
   modoGlobal?: boolean;
+  vistaContador?: VistaContadorListado;
 }
 
 export function useListados(options?: UseListadosOptions) {
+  const {
+    fixedEstado,
+    excludeEstado,
+    fixedFechaDesde,
+    fixedFechaHasta,
+    customLimit,
+    modoGlobal,
+    vistaContador,
+  } = options ?? {};
   const [searchParams, setSearchParams] = useSearchParams();
   const [, startTransition] = useTransition();
 
@@ -48,6 +61,9 @@ export function useListados(options?: UseListadosOptions) {
   const [pagination, setPagination] = useState<PaginationMeta>(DEFAULT_PAGINATION);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [contadores, setContadores] = useState<ListadosContadores | null>(null);
+  const [contadoresLoading, setContadoresLoading] = useState<boolean>(Boolean(vistaContador));
+  const [contadoresError, setContadoresError] = useState<string | null>(null);
 
   // ─── Estados de animación de parpadeo reactivo (idéntico a Vales) ──────────
   const [highlightedIds, setHighlightedIds] = useState<number[]>([]);
@@ -85,8 +101,7 @@ export function useListados(options?: UseListadosOptions) {
 
   // ─── Leer estado desde URL o fixedEstado ──────────────────────────────────
 
-  const estado = options?.fixedEstado ?? ((searchParams.get('estado') as EstadoListado | string) || undefined);
-  const excludeEstado = options?.excludeEstado;
+  const estado = fixedEstado ?? ((searchParams.get('estado') as EstadoListado | string) || undefined);
   const lineaProduccionId = searchParams.get('lineaProduccionId')
     ? Number(searchParams.get('lineaProduccionId'))
     : undefined;
@@ -94,8 +109,8 @@ export function useListados(options?: UseListadosOptions) {
     ? Number(searchParams.get('departamentoId'))
     : undefined;
   const numeroListado = searchParams.get('numeroListado') || '';
-  const fechaDesde = options?.fixedFechaDesde ?? (searchParams.get('fechaDesde') || undefined);
-  const fechaHasta = options?.fixedFechaHasta ?? (searchParams.get('fechaHasta') || undefined);
+  const fechaDesde = fixedFechaDesde ?? (searchParams.get('fechaDesde') || undefined);
+  const fechaHasta = fixedFechaHasta ?? (searchParams.get('fechaHasta') || undefined);
   const page = searchParams.get('page') ? Math.max(1, Number(searchParams.get('page'))) : 1;
 
   // ─── Búsqueda local con debounce ─────────────────────────────────────────
@@ -136,6 +151,11 @@ export function useListados(options?: UseListadosOptions) {
       setIsLoading(true);
     }
     setError(null);
+    if (vistaContador) {
+      setContadoresLoading(true);
+      setContadoresError(null);
+      setContadores(null);
+    }
     try {
       const filters: ListadoFilters = {
         estado,
@@ -146,11 +166,23 @@ export function useListados(options?: UseListadosOptions) {
         fechaDesde,
         fechaHasta,
         page,
-        limit: options?.customLimit ?? 60,
-        modoGlobal: options?.modoGlobal,
+        limit: customLimit ?? 60,
+        modoGlobal,
       };
 
-      const response = await listadosApi.getListados(filters);
+      const [listadosResult, contadoresResult] = await Promise.allSettled([
+        listadosApi.getListados(filters),
+        vistaContador
+          ? listadosApi.getContadores({
+            ...filters,
+            vistaContador,
+            fechaReferencia: obtenerFechaLocalReferencia(),
+          })
+          : Promise.resolve(null),
+      ]);
+
+      if (listadosResult.status === 'rejected') throw listadosResult.reason;
+      const response = listadosResult.value;
       if (response.success && response.data) {
         let loadedItems = response.data.items ?? [];
         let loadedPagination = response.data.pagination ?? DEFAULT_PAGINATION;
@@ -165,15 +197,29 @@ export function useListados(options?: UseListadosOptions) {
       } else {
         setError(response.message || 'Error al obtener listados');
       }
+
+      if (vistaContador) {
+        if (contadoresResult.status === 'fulfilled' && contadoresResult.value?.success && contadoresResult.value.data) {
+          setContadores(contadoresResult.value.data);
+          setContadoresError(null);
+        } else if (contadoresResult.status === 'rejected') {
+          setContadoresError(contadoresResult.reason instanceof Error
+            ? contadoresResult.reason.message
+            : 'No se pudieron cargar los contadores');
+        } else {
+          setContadoresError(contadoresResult.value?.message || 'No se pudieron cargar los contadores');
+        }
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error inesperado al cargar listados';
       setError(msg);
     } finally {
+      if (vistaContador) setContadoresLoading(false);
       if (!silencioso) {
         setIsLoading(false);
       }
     }
-  }, [estado, excludeEstado, lineaProduccionId, departamentoId, numeroListado, fechaDesde, fechaHasta, page, options?.customLimit, options?.modoGlobal]);
+  }, [estado, excludeEstado, lineaProduccionId, departamentoId, numeroListado, fechaDesde, fechaHasta, page, customLimit, modoGlobal, vistaContador]);
 
   useEffect(() => {
     fetchListados();
@@ -183,6 +229,23 @@ export function useListados(options?: UseListadosOptions) {
   useEffect(() => {
     fetchRef.current = fetchListados;
   }, [fetchListados]);
+
+  useEffect(() => {
+    if (!vistaContador) return;
+
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleMidnightRefresh = () => {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = setTimeout(() => {
+        void fetchRef.current(true);
+        scheduleMidnightRefresh();
+      }, Math.max(1000, midnight.getTime() - now.getTime() + 100));
+    };
+
+    scheduleMidnightRefresh();
+    return () => clearTimeout(timer);
+  }, [vistaContador]);
 
   // Debounce para refetches en background tras recibir ráfagas de eventos SSE
   const fetchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -396,6 +459,9 @@ export function useListados(options?: UseListadosOptions) {
     pagination,
     isLoading,
     error,
+    contadores,
+    contadoresLoading,
+    contadoresError,
     reloadListados: fetchListados,
 
     // Filtros actuales

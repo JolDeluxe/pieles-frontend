@@ -37,7 +37,7 @@ function formatFecha(fechaStr: string): string {
  * La interacción se habilita según el rol/asignación del auditor (Directos, Indirectos o Ambos).
  */
 export function ListadosAuditoriaPage(): ReactNode {
-  const { user, hasPermission } = usePermissions();
+  const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
   const canDescontar = hasPermission('listado:descontar');
   const canRetroceder = hasPermission('listado:retroceder');
@@ -122,6 +122,7 @@ export function ListadosAuditoriaPage(): ReactNode {
   };
 
   const handleOpenEditar = (listado: ListadoItem) => {
+    if (rol === 'AUDITOR' && listado.fechaRequeridaBloqueada) return;
     setSelectedListado(listado);
     setIsFormOpen(true);
   };

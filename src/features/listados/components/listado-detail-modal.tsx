@@ -93,7 +93,8 @@ export function ListadoDetailModal({
   allowSeparar = true,
   allowOperar = true,
 }: ListadoDetailModalProps): ReactNode {
-  const { user, can } = usePermissions();
+  const { user, rol, can } = usePermissions();
+  const canViewActivity = rol === 'ADMIN' || rol === 'SUPER_ADMIN';
 
   const [detalle, setDetalle] = useState<ListadoItem | null>(null);
   const [isLoadingDetalle, setIsLoadingDetalle] = useState<boolean>(false);
@@ -152,6 +153,13 @@ export function ListadoDetailModal({
   if (!listado) return null;
 
   const data = detalle ?? listado;
+
+  const formatFechaHoraActividad = (timestamp?: string | null) => {
+    if (!timestamp) return '—';
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return timestamp;
+    return `${date.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${date.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })}`;
+  };
 
   const canSeparar = Boolean(allowOperar) && Boolean(allowSeparar) && can(PERMISOS.LISTADO_SEPARAR);
   const canEntregar = Boolean(allowOperar) && can(PERMISOS.LISTADO_ENTREGAR);
@@ -279,8 +287,17 @@ export function ListadoDetailModal({
             <span className="text-3xs uppercase tracking-wider text-text-muted font-medium block">
               Fecha requerida
             </span>
-            <span className="font-medium text-text-secondary">
+            <span className="font-medium text-text-secondary inline-flex items-center gap-1">
               {formatFechaLocal(data.fechaRequerida)}
+              {rol === 'AUDITOR' && data.fechaRequeridaBloqueada && (
+                <span
+                  className="inline-flex items-center gap-0.5 rounded bg-app-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-text-muted"
+                  title="Ya no se podrá realizar el cambio de fecha."
+                >
+                  <Icon name="lock" size="10px" />
+                  Fecha bloqueada
+                </span>
+              )}
             </span>
           </div>
         </div>
@@ -750,6 +767,41 @@ export function ListadoDetailModal({
             </div>
           )}
         </div>
+
+        {canViewActivity && (
+          <details className="group overflow-hidden rounded-xl border border-border bg-app-surface">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 text-sm font-bold tracking-wide text-text-primary marker:hidden">
+              <span className="flex items-center gap-2"><Icon name="history" size="xs" className="text-brand-primary" /> ACTIVIDAD</span>
+              <Icon name="expand_more" size="xs" className="transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="space-y-4 border-t border-border p-4">
+              <div className="rounded-lg bg-app-surface-muted/40 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-text-muted">Registro original</p>
+                <div className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
+                  <p><span className="text-text-muted">Registrado:</span> <span className="font-medium text-text-primary">{formatFechaHoraActividad(data.fechaCreacion)}</span></p>
+                  <p><span className="text-text-muted">Por:</span> <span className="font-medium text-text-primary">{data.creadoPorUsuario?.nombre ?? '—'}</span></p>
+                  <p className="sm:col-span-2"><span className="text-text-muted">Fecha requerida original:</span> <span className="font-semibold text-text-primary">{formatFechaLocal(data.fechaRequeridaOriginal ?? data.fechaRequerida)}</span></p>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-text-muted">Cambios de fecha requerida</p>
+                {data.historialFechasRequeridas?.length ? (
+                  <ol className="space-y-2">
+                    {data.historialFechasRequeridas.map((cambio) => (
+                      <li key={cambio.id} className="rounded-lg border border-border/70 p-3 text-xs">
+                        <p className="font-semibold text-text-primary">{formatFechaLocal(cambio.fechaRequeridaAnterior)} <Icon name="arrow_forward" size="10px" className="mx-1 inline" /> {formatFechaLocal(cambio.fechaRequeridaNueva)}</p>
+                        <p className="mt-1 text-text-muted">{cambio.usuario.nombre} · {formatFechaHoraActividad(cambio.fechaCambio)}</p>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-border p-3 text-xs text-text-muted">La fecha requerida no se ha modificado.</p>
+                )}
+              </div>
+            </div>
+          </details>
+        )}
       </ModalBody>
 
       <ModalFooter className="flex items-center justify-between p-4 sm:p-5 border-t border-border bg-app-surface-muted/30">

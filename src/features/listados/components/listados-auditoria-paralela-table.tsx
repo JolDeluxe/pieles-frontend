@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Icon } from '@/components/ui/icon';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
+import { calcularSemaforoListado } from '../utils/semaforo-listado';
+import { usePermissions } from '@/shared/hooks/use-permissions';
 import type {
   ListadoItem,
   EstadoFrenteMaterial,
@@ -46,36 +48,6 @@ interface ListadosAuditoriaParalelaTableProps {
     itemsPerPage?: number;
     onPageChange: (page: number) => void;
   };
-}
-
-/**
- * Calcula el estado del semáforo para un listado/programa:
- * - 'ROJO': Fecha actual >= fechaRequerida + diasTolerancia (ej. 3 días) y no descontado.
- * - 'AMARILLO': Fecha actual == (fechaRequerida + diasTolerancia - 1 día) (1 día antes del límite).
- * - 'VERDE': A tiempo / dentro del plazo seguro.
- */
-function calcularSemaforo(fechaRequeridaStr: string, diasTolerancia: number = 3): 'ROJO' | 'AMARILLO' | 'VERDE' {
-  if (!fechaRequeridaStr) return 'VERDE';
-  const solo = fechaRequeridaStr.includes('T') ? fechaRequeridaStr.slice(0, 10) : fechaRequeridaStr;
-  const [y, m, d] = solo.split('-').map(Number);
-  if (!y || !m || !d) return 'VERDE';
-
-  const fechaReq = new Date(y, m - 1, d);
-  fechaReq.setHours(0, 0, 0, 0);
-
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-
-  const diffTiempo = hoy.getTime() - fechaReq.getTime();
-  const diasTranscurridos = Math.floor(diffTiempo / (1000 * 60 * 60 * 24));
-
-  if (diasTranscurridos >= diasTolerancia) {
-    return 'ROJO';
-  }
-  if (diasTranscurridos === diasTolerancia - 1) {
-    return 'AMARILLO';
-  }
-  return 'VERDE';
 }
 
 /**
@@ -160,6 +132,8 @@ function MenuAccionesAuditoria({
   acciones?: AuditoriaAccionesHandlers;
 }): ReactNode {
   const [isOpen, setIsOpen] = useState(false);
+  const { rol } = usePermissions();
+  const isFechaBloqueadaAuditor = rol === 'AUDITOR' && Boolean(row.fechaRequeridaBloqueada);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -283,7 +257,7 @@ function MenuAccionesAuditoria({
             </button>
 
             {/* Editar listado */}
-            {acciones.canEditar && acciones.onEditar && (
+            {acciones.canEditar && acciones.onEditar && !isFechaBloqueadaAuditor && (
               <button
                 type="button"
                 onClick={() => {
@@ -295,6 +269,15 @@ function MenuAccionesAuditoria({
                 <Icon name="edit" size="xs" className="text-text-muted" />
                 <span>Editar listado</span>
               </button>
+            )}
+            {acciones.canEditar && isFechaBloqueadaAuditor && (
+              <div
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-text-muted text-left cursor-not-allowed select-none"
+                title="Ya no se podrá realizar el cambio de fecha."
+              >
+                <Icon name="lock" size="xs" />
+                <span>Fecha bloqueada</span>
+              </div>
             )}
 
             {/* Descontar en Sistema */}
@@ -575,7 +558,7 @@ export function ListadosAuditoriaParalelaTable({
                       const semaforo =
                         disableSemaforo || isDescontando || dir?.estado === 'DESCONTADO'
                           ? 'VERDE'
-                          : calcularSemaforo(dirItem.fechaRequerida, dirItem.lineaProduccion.diasTolerancia ?? 3);
+                          : calcularSemaforoListado(dirItem.fechaRequerida, dirItem.lineaProduccion.diasTolerancia ?? 3);
 
                       return (
                         <Fragment key={`dir-row-fragment-${dirItem.id}`}>
@@ -745,7 +728,7 @@ export function ListadosAuditoriaParalelaTable({
                       const semaforo =
                         disableSemaforo || isDescontando || ind?.estado === 'DESCONTADO'
                           ? 'VERDE'
-                          : calcularSemaforo(indItem.fechaRequerida, indItem.lineaProduccion.diasTolerancia ?? 3);
+                          : calcularSemaforoListado(indItem.fechaRequerida, indItem.lineaProduccion.diasTolerancia ?? 3);
 
                       return (
                         <Fragment key={`ind-row-fragment-${indItem.id}`}>

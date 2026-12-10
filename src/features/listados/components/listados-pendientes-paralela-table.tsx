@@ -4,10 +4,14 @@ import { Icon } from '@/components/ui/icon';
 import { Pagination } from '@/components/ui/pagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { calcularSemaforoListado } from '../utils/semaforo-listado';
+import { usePermissions } from '@/shared/hooks/use-permissions';
 import type {
   ListadoItem,
   EstadoFrenteMaterial,
   TipoFrenteMaterial,
+  AreaProduccion,
+  ListadosContadores,
 } from '../types/listados.types';
 
 export interface ListadoAccionesHandlers {
@@ -58,6 +62,9 @@ interface ListadosParalelaTableProps {
   disableSemaforo?: boolean;
   showDescontadoInLegend?: boolean;
   compact?: boolean;
+  contadores?: ListadosContadores | null;
+  contadoresLoading?: boolean;
+  contadoresError?: string | null;
   pagination?: {
     currentPage: number;
     totalPages: number;
@@ -65,6 +72,50 @@ interface ListadosParalelaTableProps {
     itemsPerPage?: number;
     onPageChange: (page: number) => void;
   };
+}
+
+function ContadorAreaHeader({
+  area,
+  label,
+  tone,
+  contadores,
+}: {
+  area: AreaProduccion;
+  label: string;
+  tone: 'primary' | 'secondary';
+  contadores: ListadosContadores;
+}) {
+  return (
+    <div className="flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-1">
+      <span className={cn(
+        'font-black tracking-widest uppercase',
+        tone === 'primary' ? 'text-brand-primary' : 'text-brand-secondary',
+        'text-xs sm:text-sm',
+      )}>
+        {label}
+      </span>
+      {(() => {
+        const bucket = contadores.porArea[area];
+        const todosEnRojo = bucket.total > 0 && bucket.rojo === bucket.total;
+        return (
+          <div className="flex items-center gap-3">
+            <span className={cn("text-[11px] font-black uppercase tracking-wide sm:text-xs", todosEnRojo ? "text-danger" : "text-text-secondary")}>TOTAL <span className={cn("tabular-nums", todosEnRojo ? "text-danger" : "text-text-primary")}>{bucket.total}</span></span>
+            {!todosEnRojo && <span className="text-[11px] font-black tabular-nums text-danger sm:text-xs" title={`${bucket.rojo} listados en rojo`}>{bucket.rojo}</span>}
+          </div>
+        );
+      })()}
+    </div>
+  );
+}
+
+function ResumenContadores({ contadores }: { contadores: ListadosContadores }) {
+  const todosEnRojo = contadores.general.total > 0 && contadores.general.rojo === contadores.general.total;
+  return (
+    <section aria-label="Total de listados" className="flex flex-wrap items-center gap-3 rounded-lg border border-border/80 bg-app-surface/90 px-3 py-2 text-xs shadow-2xs">
+      <span className={cn("font-black tracking-wide", todosEnRojo ? "text-danger" : "text-text-primary")}>TOTAL <span className="tabular-nums">{contadores.general.total}</span></span>
+      {!todosEnRojo && <span className="font-black tabular-nums text-danger" title={`${contadores.general.rojo} listados en rojo`}>{contadores.general.rojo}</span>}
+    </section>
+  );
 }
 
 /**
@@ -75,37 +126,6 @@ interface ListadosParalelaTableProps {
  * - DESCONTADO → ✔️ Naranja + ✔️ Verde + 2 palomitas moradas (Descontado en Sistema)
  * - Sin frente → —
  */
-/**
- * Calcula el estado del semáforo para un listado/programa en pendientes:
- * - 'ROJO': Fecha actual >= fechaRequerida + diasTolerancia (ej. 3 días) y no descontado.
- * - 'AMARILLO': Fecha actual == (fechaRequerida + diasTolerancia - 1 día) (1 día antes del límite).
- * - 'VERDE': A tiempo / dentro del plazo seguro.
- */
-function calcularSemaforo(fechaRequeridaStr: string, diasTolerancia: number = 3): 'ROJO' | 'AMARILLO' | 'VERDE' {
-  if (!fechaRequeridaStr) return 'VERDE';
-  const solo = fechaRequeridaStr.includes('T') ? fechaRequeridaStr.slice(0, 10) : fechaRequeridaStr;
-  const [y, m, d] = solo.split('-').map(Number);
-  if (!y || !m || !d) return 'VERDE';
-
-  const fechaReq = new Date(y, m - 1, d);
-  fechaReq.setHours(0, 0, 0, 0);
-
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-
-  // Diferencia en días transcurridos desde la fecha requerida
-  const diffTiempo = hoy.getTime() - fechaReq.getTime();
-  const diasTranscurridos = Math.floor(diffTiempo / (1000 * 60 * 60 * 24));
-
-  if (diasTranscurridos >= diasTolerancia) {
-    return 'ROJO';
-  }
-  if (diasTranscurridos === diasTolerancia - 1) {
-    return 'AMARILLO';
-  }
-  return 'VERDE';
-}
-
 function IndicadorProgresoFrente({
   estado,
   label,
@@ -201,6 +221,8 @@ function MenuAccionesFila({
   frentesPermitidos?: TipoFrenteMaterial[] | null;
 }): ReactNode {
   const [isOpen, setIsOpen] = useState(false);
+  const { rol } = usePermissions();
+  const isFechaBloqueadaAuditor = rol === 'AUDITOR' && Boolean(row.fechaRequeridaBloqueada);
   const menuRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
@@ -317,10 +339,11 @@ function MenuAccionesFila({
               <span>Ver detalles</span>
             </button>
 
-            {/* Editar programa: Disponible siempre que el usuario tenga permiso y no esté cancelado */}
+            {/* Editar programa: Disponible siempre que el usuario tenga permiso, no esté cancelado y no esté bloqueado para auditor */}
             {acciones.canEditar &&
               acciones.onEditar &&
-              row.estado !== 'CANCELADO' && (
+              row.estado !== 'CANCELADO' &&
+              !isFechaBloqueadaAuditor && (
                 <button
                   type="button"
                   onClick={() => {
@@ -332,6 +355,17 @@ function MenuAccionesFila({
                   <Icon name="edit" size="xs" className="text-text-muted" />
                   <span>Editar programa</span>
                 </button>
+              )}
+            {acciones.canEditar &&
+              row.estado !== 'CANCELADO' &&
+              isFechaBloqueadaAuditor && (
+                <div
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-text-muted text-left cursor-not-allowed select-none"
+                  title="Ya no se podrá realizar el cambio de fecha."
+                >
+                  <Icon name="lock" size="xs" />
+                  <span>Fecha bloqueada</span>
+                </div>
               )}
 
             {/* Paso 1: Entrega Afectada (cuando está PENDIENTE) */}
@@ -523,6 +557,9 @@ export function ListadosPendientesParalelaTable({
   disableSemaforo = false,
   showDescontadoInLegend = false,
   compact = false,
+  contadores = null,
+  contadoresLoading = false,
+  contadoresError = null,
   pagination,
 }: ListadosParalelaTableProps): ReactNode {
   // Ordenamiento independiente por Orden de Línea, Fecha Requerida y Número de Listado
@@ -547,6 +584,14 @@ export function ListadosPendientesParalelaTable({
       return a.fechaRequerida.localeCompare(b.fechaRequerida) || a.numeroListado.localeCompare(b.numeroListado);
     });
   }, [accesoriosItems]);
+
+  const contadoresSummary = contadores
+    ? <ResumenContadores contadores={contadores} />
+    : contadoresLoading
+      ? <p className="rounded-lg border border-border/70 bg-app-surface/80 px-3 py-2 text-xs text-text-muted">Calculando totales de la vista…</p>
+      : contadoresError
+        ? <p role="alert" className="rounded-lg border border-danger/20 bg-danger/5 px-3 py-2 text-xs text-danger">No se pudieron cargar los contadores: {contadoresError}</p>
+        : null;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
@@ -645,11 +690,20 @@ export function ListadosPendientesParalelaTable({
 
   if (sortedBota.length === 0 && sortedAccesorios.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 bg-app-surface rounded-xl border border-border text-center px-4 gap-2.5">
-        <div className="w-12 h-12 rounded-full bg-app-surface-muted border border-border flex items-center justify-center text-text-muted">
-          <Icon name="inbox" size="md" />
+      <div className="w-full space-y-3">
+        {contadoresSummary}
+        {contadores && (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-border bg-app-surface px-3 py-2"><ContadorAreaHeader area="BOTA" label="BOTA" tone="primary" contadores={contadores} /></div>
+            <div className="rounded-lg border border-border bg-app-surface px-3 py-2"><ContadorAreaHeader area="ACCESORIOS" label="ACCESORIOS" tone="secondary" contadores={contadores} /></div>
+          </div>
+        )}
+        <div className="flex flex-col items-center justify-center py-16 bg-app-surface rounded-xl border border-border text-center px-4 gap-2.5">
+          <div className="w-12 h-12 rounded-full bg-app-surface-muted border border-border flex items-center justify-center text-text-muted">
+            <Icon name="inbox" size="md" />
+          </div>
+          <p className="text-sm font-medium text-text-secondary">{emptyMessage}</p>
         </div>
-        <p className="text-sm font-medium text-text-secondary">{emptyMessage}</p>
       </div>
     );
   }
@@ -662,6 +716,17 @@ export function ListadosPendientesParalelaTable({
         compact ? "py-1 px-2.5 text-[11px]" : "py-1.5 px-3 text-xs gap-3"
       )}>
         <div className={cn("flex items-center flex-wrap", compact ? "gap-2.5 sm:gap-4" : "gap-3 sm:gap-5")}>
+          {contadores && (
+            <span className="mr-1 inline-flex items-center gap-2 border-r border-border pr-3" aria-label="Total general de listados">
+              {contadores.general.total > 0 && contadores.general.rojo === contadores.general.total ? (
+                <span className="text-[11px] font-black tracking-wide text-danger sm:text-xs">TOTAL <span className="tabular-nums">{contadores.general.total}</span></span>
+              ) : (
+                <><span className="text-[11px] font-black tracking-wide text-text-primary sm:text-xs">TOTAL <span className="tabular-nums">{contadores.general.total}</span></span><span className="text-[11px] font-black tabular-nums text-danger sm:text-xs" title={`${contadores.general.rojo} listados en rojo`}>{contadores.general.rojo}</span></>
+              )}
+            </span>
+          )}
+          {!contadores && contadoresLoading && <span className="text-text-muted">Calculando total…</span>}
+          {!contadores && contadoresError && <span role="alert" className="text-danger">No se pudo cargar el total</span>}
           <span className="flex items-center gap-1 font-medium">
             <Icon name="more_horiz" size={compact ? "14px" : "18px"} className="text-text-muted/70 shrink-0" />
             <span className="text-text-secondary font-semibold">Pendiente</span>
@@ -696,15 +761,12 @@ export function ListadosPendientesParalelaTable({
             }`}>
               {/* Encabezado BOTA centrado */}
               <div className={cn(
-                "px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
+                "px-3 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
                 compact ? "py-1" : "py-2.5 sm:py-3.5"
               )}>
-                <span className={cn(
-                  "font-black text-brand-primary tracking-widest uppercase",
-                  compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg"
-                )}>
-                  BOTA
-                </span>
+                {contadores
+                  ? <ContadorAreaHeader area="BOTA" label="BOTA" tone="primary" contadores={contadores} />
+                  : <span className={cn("font-black text-brand-primary tracking-widest uppercase", compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg")}>BOTA</span>}
               </div>
 
               <table className="w-full table-fixed border-collapse text-left bg-app-surface">
@@ -729,7 +791,8 @@ export function ListadosPendientesParalelaTable({
                 <tbody className="bg-app-surface">
                   {sortedBota.length > 0 ? (
                     sortedBota.map((bota, idx) => {
-                      const isNewGroup = idx > 0 && bota.lineaProduccion.nombre !== sortedBota[idx - 1].lineaProduccion.nombre;
+                      const isNewGroup = idx === 0 || bota.lineaProduccion.id !== sortedBota[idx - 1].lineaProduccion.id;
+                      const lineaContador = contadores?.porLinea.find((linea) => linea.lineaProduccionId === bota.lineaProduccion.id);
                       const frentes = bota.frentes ?? [];
                       const isHighlighted = Array.isArray(highlightedListadoId)
                         ? highlightedListadoId.includes(bota.id)
@@ -757,13 +820,23 @@ export function ListadosPendientesParalelaTable({
                       const semaforo =
                         disableSemaforo || estadoPrograma === 'DESCONTADO'
                           ? 'VERDE'
-                          : calcularSemaforo(bota.fechaRequerida, bota.lineaProduccion.diasTolerancia ?? 3);
+                          : calcularSemaforoListado(bota.fechaRequerida, bota.lineaProduccion.diasTolerancia ?? 3);
 
                       return (
                         <Fragment key={`bota-row-fragment-${bota.id}`}>
-                          {isNewGroup && (
+                          {isNewGroup && idx > 0 && (
                             <tr key={`bota-separator-${bota.id}`} className={cn("bg-slate-200/60 dark:bg-slate-800/60 border-y border-border/80 select-none pointer-events-none", compact ? "h-1" : "h-3")} aria-hidden="true">
                               <td colSpan={allowSelection ? 6 : 5} className="p-0"></td>
+                            </tr>
+                          )}
+                          {isNewGroup && (
+                            <tr className="border-y border-border/70 bg-app-surface-muted/70">
+                              <td colSpan={allowSelection ? 6 : 5} className={cn("px-2 font-bold uppercase tracking-wide text-text-secondary", compact ? "py-1 text-[10px]" : "py-1.5 text-xs")}>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                  <span>{bota.lineaProduccion.nombre}</span>
+                                  {lineaContador && (lineaContador.total > 0 && lineaContador.rojo === lineaContador.total ? <span className="font-black text-danger">TOTAL <span className="tabular-nums">{lineaContador.total}</span></span> : <><span className="font-black">TOTAL <span className="tabular-nums text-text-primary">{lineaContador.total}</span></span><span className="font-black tabular-nums text-danger" title={`${lineaContador.rojo} listados en rojo`}>{lineaContador.rojo}</span></>)}
+                                </div>
+                              </td>
                             </tr>
                           )}
                           <tr
@@ -931,15 +1004,12 @@ export function ListadosPendientesParalelaTable({
             }`}>
               {/* Encabezado ACCESORIOS centrado */}
               <div className={cn(
-                "px-4 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
+                "px-3 bg-app-surface-muted/60 border-b border-border flex items-center justify-center gap-2 text-center",
                 compact ? "py-1" : "py-2.5 sm:py-3.5"
               )}>
-                <span className={cn(
-                  "font-extrabold text-brand-secondary tracking-widest uppercase",
-                  compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg"
-                )}>
-                  ACCESORIOS
-                </span>
+                {contadores
+                  ? <ContadorAreaHeader area="ACCESORIOS" label="ACCESORIOS" tone="secondary" contadores={contadores} />
+                  : <span className={cn("font-extrabold text-brand-secondary tracking-widest uppercase", compact ? "text-xs sm:text-sm" : "text-sm sm:text-base md:text-lg")}>ACCESORIOS</span>}
               </div>
 
               <table className="w-full table-fixed border-collapse text-left bg-app-surface">
@@ -964,7 +1034,8 @@ export function ListadosPendientesParalelaTable({
                 <tbody className="bg-app-surface">
                   {sortedAccesorios.length > 0 ? (
                     sortedAccesorios.map((acc, idx) => {
-                      const isNewGroup = idx > 0 && acc.lineaProduccion.nombre !== sortedAccesorios[idx - 1].lineaProduccion.nombre;
+                      const isNewGroup = idx === 0 || acc.lineaProduccion.id !== sortedAccesorios[idx - 1].lineaProduccion.id;
+                      const lineaContador = contadores?.porLinea.find((linea) => linea.lineaProduccionId === acc.lineaProduccion.id);
                       const frentes = acc.frentes ?? [];
                       const isHighlighted = Array.isArray(highlightedListadoId)
                         ? highlightedListadoId.includes(acc.id)
@@ -992,13 +1063,23 @@ export function ListadosPendientesParalelaTable({
                       const semaforo =
                         disableSemaforo || estadoPrograma === 'DESCONTADO'
                           ? 'VERDE'
-                          : calcularSemaforo(acc.fechaRequerida, acc.lineaProduccion.diasTolerancia ?? 3);
+                          : calcularSemaforoListado(acc.fechaRequerida, acc.lineaProduccion.diasTolerancia ?? 3);
 
                       return (
                         <Fragment key={`acc-row-fragment-${acc.id}`}>
-                          {isNewGroup && (
+                          {isNewGroup && idx > 0 && (
                             <tr key={`acc-separator-${acc.id}`} className={cn("bg-slate-200/60 dark:bg-slate-800/60 border-y border-border/80 select-none pointer-events-none", compact ? "h-1" : "h-3")} aria-hidden="true">
                               <td colSpan={allowSelection ? 6 : 5} className="p-0"></td>
+                            </tr>
+                          )}
+                          {isNewGroup && (
+                            <tr className="border-y border-border/70 bg-app-surface-muted/70">
+                              <td colSpan={allowSelection ? 6 : 5} className={cn("px-2 font-bold uppercase tracking-wide text-text-secondary", compact ? "py-1 text-[10px]" : "py-1.5 text-xs")}>
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                                  <span>{acc.lineaProduccion.nombre}</span>
+                                  {lineaContador && (lineaContador.total > 0 && lineaContador.rojo === lineaContador.total ? <span className="font-black text-danger">TOTAL <span className="tabular-nums">{lineaContador.total}</span></span> : <><span className="font-black">TOTAL <span className="tabular-nums text-text-primary">{lineaContador.total}</span></span><span className="font-black tabular-nums text-danger" title={`${lineaContador.rojo} listados en rojo`}>{lineaContador.rojo}</span></>)}
+                                </div>
+                              </td>
                             </tr>
                           )}
                           <tr

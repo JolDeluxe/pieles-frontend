@@ -45,6 +45,9 @@ export function ListadosAlmacenPage(): ReactNode {
     pagination,
     isLoading,
     error,
+    contadores,
+    contadoresLoading,
+    contadoresError,
     reloadListados,
     setPage,
     highlightedIds,
@@ -52,6 +55,7 @@ export function ListadosAlmacenPage(): ReactNode {
   } = useListados({
     fixedEstado: 'PENDIENTE,SEPARADO',
     customLimit: 1000,
+    vistaContador: 'ALMACEN',
   });
 
   const { todasLasLineas } = useLineasProduccion();
@@ -692,6 +696,9 @@ export function ListadosAlmacenPage(): ReactNode {
         accesoriosItems={accesoriosItems}
         formatFecha={formatFecha}
         isLoading={isLoading}
+        contadores={contadores}
+        contadoresLoading={contadoresLoading}
+        contadoresError={contadoresError}
         page={pagination.page}
         limit={pagination.limit}
         emptyMessage="Sin listados en almacén"

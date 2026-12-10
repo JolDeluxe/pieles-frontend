@@ -46,7 +46,7 @@ const MESES = [
  * Los años disponibles se obtienen dinámicamente de los registros reales existentes.
  */
 export function ListadosHistorialPage(): ReactNode {
-  const { user, hasPermission } = usePermissions();
+  const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
   const canRetroceder = hasPermission('listado:retroceder');
   const canEditar = hasPermission('listado:editar');
@@ -204,6 +204,7 @@ export function ListadosHistorialPage(): ReactNode {
   };
 
   const handleOpenEditar = (listado: ListadoItem) => {
+    if (rol === 'AUDITOR' && listado.fechaRequeridaBloqueada) return;
     setSelectedListado(listado);
     setIsFormOpen(true);
   };

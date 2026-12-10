@@ -76,6 +76,7 @@ export interface UsuarioItem {
   departamento: DepartamentoSimple | null;
   estado: EstadoUsuario;
   fotoUrl?: string | null;
+  fechaDeNacimiento?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas: LineaProduccionSimple[];
@@ -112,6 +113,7 @@ export interface CreateUserInput {
   rolId: number;
   departamentoId?: number;
   fotoUrl?: string | null;
+  fechaDeNacimiento?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas?: number[];
@@ -129,6 +131,7 @@ export interface UpdateUserInput {
   rolId?: number;
   departamentoId?: number;
   fotoUrl?: string | null;
+  fechaDeNacimiento?: string | null;
   tipoSurtidoAlmacen?: TipoSurtidoAlmacen | null;
   tipoMaterialAuditor?: TipoMaterialAuditor | null;
   lineasAsignadas?: number[];
@@ -139,6 +142,13 @@ export interface UpdateUserInput {
   excepciones?: Array<{ permisoId: number; accion: AccionExcepcionPermiso }>;
   permisosOtorgados?: string[];
   permisosRevocados?: string[];
+}
+
+export interface UserBirthdayItem {
+  id: number;
+  nombre: string;
+  fotoUrl: string | null;
+  fechaDeNacimiento: string;
 }
 
 export interface ResetPasswordInput {

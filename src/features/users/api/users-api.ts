@@ -8,9 +8,14 @@ import type {
   UserCatalogs,
   RevealedPasswordResponse,
   UsuarioItem,
+  UserBirthdayItem,
 } from '../types/users.types';
 
 export const usersApi = {
+  getBirthdays: async (): Promise<ApiResponse<UserBirthdayItem[]>> => {
+    return httpClient.get<ApiResponse<UserBirthdayItem[]>>('/users/birthdays');
+  },
+
   getUsers: async (filters?: UserFilters): Promise<ApiResponse<UsersListResponse>> => {
     return httpClient.get<ApiResponse<UsersListResponse>>('/users', {
       params: filters as Record<string, unknown> | undefined,

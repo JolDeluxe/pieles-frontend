@@ -5,6 +5,8 @@ export interface LayoutUIState {
   /** Sidebar expandido (desktop) */
   sidebarExpanded: boolean;
   toggleSidebar: () => void;
+  openSidebar: () => void;
+  closeSidebar: () => void;
   /** Menú lateral móvil abierto */
   mobileMenuOpen: boolean;
   toggleMobileMenu: () => void;
@@ -55,11 +57,31 @@ export function LayoutUIProvider({ children }: { children: ReactNode }) {
     });
   };
 
+  const openSidebar = () => {
+    setSidebarExpanded(true);
+    try {
+      localStorage.setItem('sidebar_expanded', JSON.stringify(true));
+    } catch {
+      // Ignorar si storage no está disponible
+    }
+  };
+
+  const closeSidebar = () => {
+    setSidebarExpanded(false);
+    try {
+      localStorage.setItem('sidebar_expanded', JSON.stringify(false));
+    } catch {
+      // Ignorar si storage no está disponible
+    }
+  };
+
   return (
     <LayoutUIContext.Provider
       value={{
         sidebarExpanded,
         toggleSidebar,
+        openSidebar,
+        closeSidebar,
         mobileMenuOpen,
         toggleMobileMenu: () => setMobileMenuOpen((v) => !v),
         closeMobileMenu: () => setMobileMenuOpen(false),

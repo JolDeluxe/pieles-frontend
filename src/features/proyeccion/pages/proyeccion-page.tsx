@@ -12,6 +12,8 @@ import { useAlmacenistas } from '@/features/listados/hooks/use-almacenistas';
 import { ListadosPendientesParalelaTable } from '@/features/listados/components/listados-pendientes-paralela-table';
 import { ListadosAlmacenistasGrid } from '@/features/listados/components/listados-almacenistas-grid';
 import { clasificarListadosPorArea } from '@/features/listados/utils/classify-listados';
+import { usersApi } from '@/features/users/api/users-api';
+import type { UserBirthdayItem } from '@/features/users/types/users.types';
 
 import type { ModuloProyeccion, ProyeccionPageProps } from '../types/proyeccion.types';
 
@@ -25,7 +27,7 @@ function formatFecha(fechaStr: string): string {
 }
 
 const INACTIVITY_MS = 10 * 1000; // 10 segundos para activar pantalla completa por inactividad
-const ROTATION_INTERVAL_MS = 18 * 1000; // 18 segundos para alternar entre Programas y Almacenistas
+const ROTATION_INTERVAL_MS = 18 * 1000; // 18 segundos por vista
 
 /**
  * Pantalla Principal de PROYECCIÓN DE PLANTA.
@@ -57,12 +59,85 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
     month: 'short',
     year: 'numeric',
   });
+  const currentMonth = currentTime.getMonth();
+  const currentYear = currentTime.getFullYear();
+  const currentDay = currentTime.getDate();
+  const birthdayMonthTitle = currentTime
+    .toLocaleDateString('es-MX', { month: 'long' })
+    .toLocaleUpperCase('es-MX');
+
+  const [birthdayUsers, setBirthdayUsers] = useState<UserBirthdayItem[]>([]);
+  const [isLoadingBirthdays, setIsLoadingBirthdays] = useState(true);
+  const [birthdayError, setBirthdayError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadBirthdays = async () => {
+      setIsLoadingBirthdays(true);
+      try {
+        const response = await usersApi.getBirthdays();
+        if (!cancelled) {
+          if (response.success && response.data) {
+            setBirthdayUsers(response.data);
+            setBirthdayError(null);
+          } else {
+            setBirthdayError(response.message || 'No se pudieron cargar los cumpleaños');
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setBirthdayError(error instanceof Error ? error.message : 'No se pudieron cargar los cumpleaños');
+        }
+      } finally {
+        if (!cancelled) setIsLoadingBirthdays(false);
+      }
+    };
+    void loadBirthdays();
+    return () => { cancelled = true; };
+  }, [currentMonth, currentYear]);
+
+  const birthdaysThisMonth = useMemo(() =>
+    birthdayUsers
+      .filter((user) => {
+        const [, birthMonth, birthDay] = user.fechaDeNacimiento.slice(0, 10).split('-').map(Number);
+        const birthdayDay = birthDay === 29 && currentMonth === 1 && new Date(currentYear, 1, 29).getMonth() !== 1
+          ? 28
+          : birthDay;
+        return birthMonth === currentMonth + 1 && birthdayDay > 0;
+      })
+      .sort((a, b) => {
+        const dateA = a.fechaDeNacimiento.slice(0, 10);
+        const dateB = b.fechaDeNacimiento.slice(0, 10);
+        const rawDayA = Number(dateA.slice(8, 10));
+        const rawDayB = Number(dateB.slice(8, 10));
+        const dayA = rawDayA === 29 && currentMonth === 1 && new Date(currentYear, 1, 29).getMonth() !== 1 ? 28 : rawDayA;
+        const dayB = rawDayB === 29 && currentMonth === 1 && new Date(currentYear, 1, 29).getMonth() !== 1 ? 28 : rawDayB;
+        return dayA - dayB || a.nombre.localeCompare(b.nombre, 'es');
+      }),
+  [birthdayUsers, currentMonth, currentYear]);
+
+  const birthdayGroups = useMemo(() => {
+    const groups = new Map<number, UserBirthdayItem[]>();
+    birthdaysThisMonth.forEach((user) => {
+      const rawDay = Number(user.fechaDeNacimiento.slice(8, 10));
+      const day = rawDay === 29 && currentMonth === 1 && new Date(currentYear, 1, 29).getMonth() !== 1
+        ? 28
+        : rawDay;
+      groups.set(day, [...(groups.get(day) ?? []), user]);
+    });
+    return [...groups.entries()].map(([day, people]) => ({ day, people }));
+  }, [birthdaysThisMonth, currentMonth, currentYear]);
+  const todaysBirthdayGroup = birthdayGroups.find((group) => group.day === currentDay);
+  const upcomingBirthdayGroups = birthdayGroups.filter((group) => group.day !== currentDay);
 
   // ─── Datos de Listados Pendientes ───────────────────────────────────────────
   const {
     items: itemsListados,
     isLoading: isLoadingListados,
     error: errorListados,
+    contadores: contadoresListados,
+    contadoresLoading: isLoadingContadoresListados,
+    contadoresError: errorContadoresListados,
     reloadListados,
     highlightedIds: highlightedListadosIds,
     entregandoIds: entregandoListadosIds,
@@ -71,6 +146,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
     fixedEstado: 'PENDIENTE,SEPARADO,ENTREGADO_A_PRODUCCION',
     modoGlobal: true,
     customLimit: 1000,
+    vistaContador: 'PROYECCION',
   });
 
   const { todasLasLineas } = useLineasProduccion();
@@ -109,6 +185,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
   const [activeTab, setActiveTab] = useState<ModuloProyeccion>(
     props?.initialVista === 'almacenistas' ? 'almacenistas' : 'listados',
   );
+  const birthdayProjectionFullscreen = fullscreenMode && activeTab === 'cumpleaños';
   const [autoRotate, setAutoRotate] = useState<boolean>(true);
   const [rotationProgress, setRotationProgress] = useState<number>(0);
 
@@ -126,7 +203,13 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
     }, 150);
 
     const switchTimeout = setTimeout(() => {
-      setActiveTab((prev) => (prev === 'listados' ? 'almacenistas' : 'listados'));
+      setActiveTab((prev) => {
+        const tabs: ModuloProyeccion[] = birthdaysThisMonth.length > 0
+          ? ['listados', 'almacenistas', 'cumpleaños']
+          : ['listados', 'almacenistas'];
+        const index = tabs.indexOf(prev);
+        return tabs[(index + 1) % tabs.length]!;
+      });
       setRotationProgress(0);
     }, ROTATION_INTERVAL_MS);
 
@@ -134,7 +217,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
       clearInterval(tickInterval);
       clearTimeout(switchTimeout);
     };
-  }, [autoRotate, activeTab]);
+  }, [autoRotate, activeTab, birthdaysThisMonth.length]);
 
   const handleSelectTab = (tab: ModuloProyeccion) => {
     setActiveTab(tab);
@@ -145,10 +228,9 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
   const containerRef = useRef<HTMLDivElement>(null);
   const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastMousePosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [isNavHovered, setIsNavHovered] = useState<boolean>(false);
 
-  // En pantalla completa el nav es compacto por defecto y crece suavemente al acercar el cursor
-  const isNavCompact = fullscreenMode && !isNavHovered;
+  // La navegación conserva el mismo alto mientras la proyección está activa.
+  const isNavCompact = fullscreenMode;
 
   const toggleFullscreen = async () => {
     try {
@@ -255,7 +337,14 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
         regs.forEach((r) => void r.update());
       });
     }
-    await Promise.allSettled([reloadListados(), reloadAlmacenistas()]);
+    const [birthdaysResponse] = await Promise.allSettled([
+      usersApi.getBirthdays(),
+      reloadListados(),
+      reloadAlmacenistas(),
+    ]);
+    if (birthdaysResponse.status === 'fulfilled' && birthdaysResponse.value.success && birthdaysResponse.value.data) {
+      setBirthdayUsers(birthdaysResponse.value.data);
+    }
   };
 
   if (!canVer) {
@@ -276,17 +365,17 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
     <div
       ref={containerRef}
       className={cn(
-        'w-full select-none space-y-2.5 transition-colors',
-        fullscreenMode ? 'bg-app-surface' : '',
+        'w-full select-none transition-colors',
+        birthdayProjectionFullscreen ? 'projection-birthday-fullscreen' : 'space-y-2.5',
+        fullscreenMode && !birthdayProjectionFullscreen ? 'bg-app-surface' : '',
       )}
     >
       {/* ─── ENCABEZADO MULTIFUNCIÓN DE PROYECCIÓN (REACTIVO AL ACERCAR EL CURSOR) ─── */}
       <div
-        onMouseEnter={() => setIsNavHovered(true)}
-        onMouseLeave={() => setIsNavHovered(false)}
         className={cn(
-          'relative overflow-hidden bg-app-surface border border-border rounded-xl shadow-2xs flex items-center justify-between gap-2 flex-wrap transition-all duration-200',
+          'sticky top-0 z-40 overflow-hidden bg-app-surface/95 backdrop-blur-md border border-border rounded-xl shadow-sm flex items-center justify-between gap-2 flex-wrap transition-colors duration-200',
           isNavCompact ? 'px-2.5 py-1 opacity-85' : 'px-3 py-2 sm:px-4 sm:py-2.5 opacity-100',
+          birthdayProjectionFullscreen && 'shrink-0',
         )}
       >
         {/* Barra superior de progreso de rotación automática */}
@@ -299,7 +388,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
           </div>
         )}
 
-        {/* Lado izquierdo: Selector de módulos (Programas / Almacenistas) + Icono de rotación */}
+        {/* Selector de vistas de Proyección y control de rotación */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <div
             className={cn(
@@ -360,6 +449,34 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
                 )}
               >
                 {almacenistas.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSelectTab('cumpleaños')}
+              className={cn(
+                'flex items-center gap-1.5 rounded-md font-black tracking-wide transition-all duration-200 select-none',
+                isNavCompact
+                  ? 'px-2 py-0.5 text-[11px]'
+                  : 'px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs sm:text-sm',
+                activeTab === 'cumpleaños'
+                  ? 'bg-app-surface text-brand-primary shadow-2xs border border-brand-primary/40 cursor-default'
+                  : 'text-text-muted hover:text-text-primary hover:bg-app-surface/60 cursor-pointer',
+              )}
+            >
+              <Icon name="cake" size={isNavCompact ? '14px' : '16px'} />
+              <span>CUMPLEAÑOS</span>
+              <span
+                className={cn(
+                  'rounded-full font-mono font-bold leading-tight transition-all duration-200',
+                  isNavCompact ? 'px-1.5 py-0 text-[10px]' : 'px-1.5 py-0.5 text-[11px]',
+                  activeTab === 'cumpleaños'
+                    ? 'bg-brand-primary text-white'
+                    : 'bg-cuadra-arena text-text-secondary border border-border/80',
+                )}
+              >
+                {isLoadingBirthdays ? '…' : birthdaysThisMonth.length}
               </span>
             </button>
           </div>
@@ -460,8 +577,149 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
       </div>
 
       {/* ─── TABLERO SEGÚN PESTAÑA ACTIVA ─── */}
-      <div key={activeTab} className="animate-in fade-in duration-300">
-        {activeTab === 'listados' ? (
+      <div
+        key={activeTab}
+        className={cn(
+          'animate-in fade-in duration-300',
+          birthdayProjectionFullscreen && 'min-h-0 flex-1 overflow-hidden',
+        )}
+      >
+        {activeTab === 'cumpleaños' ? (
+          <section className={cn(
+            'relative overflow-hidden rounded-3xl border border-brand-primary/15 bg-app-surface shadow-sm',
+            birthdayProjectionFullscreen ? 'projection-birthday-fullscreen-panel' : 'p-5 sm:p-8 lg:p-10',
+          )}>
+            <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-brand-primary/5 blur-3xl" />
+            <div className={cn(
+              'relative w-full',
+              birthdayProjectionFullscreen ? 'projection-birthday-fullscreen-inner max-w-none' : 'mx-auto max-w-7xl',
+            )}>
+              <header className={cn(
+                'flex flex-wrap items-end justify-between gap-5 border-b border-border/70',
+                birthdayProjectionFullscreen ? 'projection-birthday-header' : 'mb-8 pb-6 sm:mb-10 sm:pb-8',
+              )}>
+                <div>
+                  <p className="mb-1 font-interfaz text-sm font-bold tracking-[0.22em] text-brand-secondary">Pieles</p>
+                  <h1 className={cn(
+                    'fuente-titulos leading-none text-text-primary',
+                    birthdayProjectionFullscreen ? 'projection-birthday-title' : 'text-3xl sm:text-4xl lg:text-5xl',
+                  )}>
+                    CUMPLEAÑEROS {birthdayMonthTitle} {currentYear}
+                  </h1>
+                </div>
+                <div className="birthday-cake flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-primary text-white shadow-md sm:h-16 sm:w-16">
+                  <Icon name="cake" size="30px" />
+                </div>
+              </header>
+
+              <div className={cn(
+                'relative',
+                birthdayProjectionFullscreen && 'projection-birthday-content',
+              )}>
+                {birthdayError ? (
+                  <div role="alert" className="rounded-2xl border border-danger/20 bg-danger/10 p-5 text-base text-danger">{birthdayError}</div>
+                ) : isLoadingBirthdays ? (
+                  <div className={cn(
+                    'grid gap-5 lg:gap-6',
+                    birthdayProjectionFullscreen ? 'projection-birthday-grid' : 'grid-cols-1 lg:grid-cols-2',
+                  )} aria-label="Cargando cumpleaños">
+                    {[0, 1, 2, 3].map((item) => <div key={item} className="h-36 animate-pulse rounded-2xl bg-app-surface-muted" />)}
+                  </div>
+                ) : birthdaysThisMonth.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-border bg-app-surface-muted/50 px-5 py-16 text-center text-text-secondary sm:py-20">
+                    <Icon name="event_busy" size="40px" className="mb-3 text-text-muted" />
+                    <p className="text-lg font-semibold">No hay cumpleaños este mes</p>
+                  </div>
+                ) : (
+                  <div className={cn(
+                    'grid gap-4 lg:gap-5',
+                    birthdayProjectionFullscreen ? 'projection-birthday-grid' : 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3',
+                  )}>
+                    {todaysBirthdayGroup && (
+                      <article className={cn(
+                        'birthday-today relative isolate col-span-full overflow-hidden rounded-3xl border border-brand-primary/20 bg-gradient-to-br from-brand-primary/10 via-app-surface to-warning-subtle shadow-md',
+                        birthdayProjectionFullscreen ? 'projection-birthday-today' : 'p-5 sm:p-8 lg:p-10',
+                      )}>
+                        <div className="birthday-confetti" aria-hidden="true">
+                          {Array.from({ length: 28 }, (_, i) => (
+                            <span
+                              key={i}
+                              style={{
+                                left: `${(i * 37 + 3) % 100}%`,
+                                animationDuration: `${3.6 + (i % 5) * 0.5}s`,
+                                animationDelay: `-${(i * 0.73) % 5}s`,
+                              }}
+                            />
+                          ))}
+                        </div>
+                        <div className="birthday-balloons" aria-hidden="true">
+                          <span /><span /><span /><span /><span />
+                        </div>
+                        <div className="relative z-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center sm:gap-6">
+                          <span className="birthday-badge inline-flex w-fit shrink-0 items-center gap-2 rounded-full bg-brand-primary px-4 py-2 text-sm font-black tracking-[0.16em] text-white shadow-sm">
+                            <Icon name="celebration" size="16px" /> HOY
+                          </span>
+                          <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
+                            <div className="flex max-w-full shrink-0 flex-wrap items-center gap-3 py-1" aria-label="Fotos de quienes cumplen años hoy">
+                              {todaysBirthdayGroup.people.map((person, index) => (
+                                <div
+                                  key={person.id}
+                                  title={person.nombre}
+                                  className="birthday-photo flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-app-surface text-xl font-bold text-brand-primary shadow-lg sm:h-24 sm:w-24"
+                                  style={{ animationDelay: `${300 + index * 180}ms, ${1100 + index * 400}ms, ${1100 + index * 400}ms` }}
+                                >
+                                  {person.fotoUrl ? <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" /> : <span>{person.nombre.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}
+                                </div>
+                              ))}
+                            </div>
+                            <ul className="min-w-0 space-y-1.5 text-base font-bold leading-snug text-text-primary sm:text-lg">
+                              {todaysBirthdayGroup.people.map((person, index) => (
+                                <li key={person.id} className="birthday-name break-words" style={{ animationDelay: `${500 + index * 180}ms` }}>{person.nombre}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-brand-primary/15 bg-white/85 px-5 py-2.5 shadow-sm sm:flex-col sm:gap-0 sm:px-7 sm:py-3">
+                            <span className={cn('birthday-day fuente-titulos leading-none text-brand-primary', birthdayProjectionFullscreen ? 'text-6xl sm:text-8xl' : 'text-5xl sm:text-7xl')}>{todaysBirthdayGroup.day}</span>
+                            <span className="text-xs font-black tracking-[0.18em] text-brand-secondary sm:mt-1 sm:text-sm">{birthdayMonthTitle}</span>
+                          </div>
+                        </div>
+                      </article>
+                    )}
+
+                    {upcomingBirthdayGroups.map((group, groupIndex) => (
+                      <article
+                        key={group.day}
+                        className={cn(
+                          'birthday-card flex items-center gap-4 rounded-2xl border border-border/80 bg-app-surface-muted/35 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand-primary/35 hover:bg-app-surface-muted/70 hover:shadow-md sm:gap-5',
+                          birthdayProjectionFullscreen ? 'projection-birthday-group' : 'min-h-32 p-4 sm:p-5',
+                        )}
+                        style={{ animationDelay: `${200 + Math.min(groupIndex, 10) * 90}ms` }}
+                      >
+                        <div className="flex shrink-0 flex-col items-center justify-center border-r border-border pr-4 text-center sm:pr-5">
+                          <span className="fuente-titulos text-5xl leading-none text-brand-primary sm:text-6xl">{group.day}</span>
+                          <span className="mt-1 text-[10px] font-black uppercase tracking-widest text-brand-secondary sm:text-xs">{birthdayMonthTitle}</span>
+                        </div>
+                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2">
+                          {group.people.map((person) => (
+                            <div key={person.id} className="flex min-w-0 items-center gap-3">
+                              <div className={cn(
+                                'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-brand-primary/10 font-bold text-brand-primary shadow-sm',
+                                'h-14 w-14 text-base sm:h-16 sm:w-16',
+                              )}>
+                                {person.fotoUrl ? <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" /> : <span>{person.nombre.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}
+                              </div>
+                              <p className="min-w-0 whitespace-normal text-sm font-bold leading-snug text-text-primary">{person.nombre}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : activeTab === 'listados' ? (
           <div className="space-y-3">
             {/* Alerta de no clasificados si correspondiera */}
             {listadosNoClasificados.length > 0 && !isLoadingListados && (
@@ -488,6 +746,9 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
               accesoriosItems={listadosAccesorios}
               formatFecha={formatFecha}
               isLoading={isLoadingListados}
+              contadores={contadoresListados}
+              contadoresLoading={isLoadingContadoresListados}
+              contadoresError={errorContadoresListados}
               allowSelection={false}
               hideActions={true}
               compact={Math.max(listadosBota.length, listadosAccesorios.length) > 18}

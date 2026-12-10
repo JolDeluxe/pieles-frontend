@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Outlet } from 'react-router';
 import { LayoutUIProvider } from './layout-ui-context';
 import { useLayoutUI } from './use-layout-ui';
@@ -29,12 +30,27 @@ function DashboardLayoutContent({
 
   const { can, rol } = usePermissions();
   const {
+    sidebarExpanded,
+    openSidebar,
+    closeSidebar,
     fullscreenMode,
     listadosAuditoriaCount,
     listadosPorAfectarCount,
     listadosPorDescontarCount,
     valesAuditoriaCount,
   } = useLayoutUI();
+  const sidebarContainerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handlePointerDown = (event: PointerEvent) => {
+      if (sidebarExpanded && !sidebarContainerRef.current?.contains(event.target as Node)) {
+        closeSidebar();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [sidebarExpanded, closeSidebar]);
 
   const user = userProp !== undefined ? userProp : session.user;
   const onLogout = onLogoutProp ?? session.logout;
@@ -75,7 +91,13 @@ function DashboardLayoutContent({
     >
       {/* Barra lateral izquierda continua */}
       {!fullscreenMode && (
-        <div className="relative z-30 shrink-0 shadow-lg h-full">
+        <div
+          ref={sidebarContainerRef}
+          onClick={() => {
+            if (!sidebarExpanded) openSidebar();
+          }}
+          className="relative z-30 shrink-0 shadow-lg h-full"
+        >
           <Sidebar navItems={navItems} />
         </div>
       )}

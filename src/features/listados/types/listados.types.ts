@@ -76,6 +76,16 @@ export interface HistorialEstadoListado {
   cambiadoPorUsuario: UsuarioSimple;
 }
 
+export interface HistorialFechaRequerida {
+  id: number;
+  listadoMaterialId: number;
+  fechaRequeridaAnterior: string;
+  fechaRequeridaNueva: string;
+  usuarioId: number;
+  fechaCambio: string;
+  usuario: UsuarioSimple;
+}
+
 // ─── Frentes Operativos (Fuente de verdad del backend) ─────────────────────────
 
 export interface ListadoSurtidoFrente {
@@ -110,10 +120,13 @@ export interface ListadoItem {
   creadoPorUsuario: UsuarioSimple;
   fechaCreacion?: string;
   fechaActualizacion?: string;
+  fechaRequeridaOriginal?: string;
+  fechaRequeridaBloqueada?: boolean;
   createdAt?: string; // compatibilidad
   updatedAt?: string; // compatibilidad
   frentes: ListadoSurtidoFrente[];
   historialEstados?: HistorialEstadoListado[];
+  historialFechasRequeridas?: HistorialFechaRequerida[];
 }
 
 // ─── Paginación (contrato real del backend) ───────────────────────────────────
@@ -125,6 +138,38 @@ export interface PaginationMeta {
   totalPages: number;
   hasNextPage: boolean;
   hasPreviousPage: boolean;
+}
+
+export type VistaContadorListado =
+  | 'ADMIN_TODO'
+  | 'ADMIN_POR_AFECTAR'
+  | 'ADMIN_POR_DESCONTAR'
+  | 'ALMACEN'
+  | 'PENDIENTES'
+  | 'MONITOR'
+  | 'PROYECCION';
+
+export interface ContadorSemaforoListado {
+  total: number;
+  rojo: number;
+  amarillo: number;
+  verde: number;
+}
+
+export interface ContadorLineaListado extends ContadorSemaforoListado {
+  lineaProduccionId: number;
+  codigo: string;
+  nombre: string;
+  area: AreaProduccion | null;
+  orden: number;
+}
+
+export interface ListadosContadores {
+  fechaReferencia: string;
+  general: ContadorSemaforoListado;
+  porEstado: Record<EstadoListado, number>;
+  porArea: Record<AreaProduccion | 'SIN_CLASIFICAR', ContadorSemaforoListado>;
+  porLinea: ContadorLineaListado[];
 }
 
 export interface ListadosListResponse {
@@ -147,6 +192,8 @@ export interface ListadoFilters {
   pagina?: number;
   porPagina?: number;
   modoGlobal?: boolean;
+  fechaReferencia?: string;
+  vistaContador?: VistaContadorListado;
 }
 
 // ─── Inputs de mutación ────────────────────────────────────────────────────────

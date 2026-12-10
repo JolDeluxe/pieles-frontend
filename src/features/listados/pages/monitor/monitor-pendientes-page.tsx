@@ -38,6 +38,9 @@ export function MonitorPendientesPage(): ReactNode {
     items,
     isLoading,
     error,
+    contadores,
+    contadoresLoading,
+    contadoresError,
     reloadListados,
     highlightedIds,
     entregandoIds,
@@ -45,6 +48,7 @@ export function MonitorPendientesPage(): ReactNode {
   } = useListados({
     fixedEstado: 'PENDIENTE,SEPARADO',
     customLimit: 1000,
+    vistaContador: 'MONITOR',
   });
 
   const { todasLasLineas } = useLineasProduccion();
@@ -304,6 +308,9 @@ export function MonitorPendientesPage(): ReactNode {
         accesoriosItems={accesoriosItems}
         formatFecha={formatFecha}
         isLoading={isLoading}
+        contadores={contadores}
+        contadoresLoading={contadoresLoading}
+        contadoresError={contadoresError}
         allowSelection={false}
         hideActions={true}
         highlightedListadoId={highlightedIds}

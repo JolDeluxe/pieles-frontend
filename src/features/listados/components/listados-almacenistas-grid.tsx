@@ -2,6 +2,7 @@ import { useMemo, Fragment, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { calcularSemaforoListado } from '../utils/semaforo-listado';
 import type {
   ListadoItem,
   AlmacenistaResumenItem,
@@ -18,36 +19,6 @@ export interface ListadosAlmacenistasGridProps {
   entregandoIds?: number | number[] | null;
   descontandoIds?: number | number[] | null;
   disableSemaforo?: boolean;
-}
-
-/**
- * Calcula el estado del semáforo para un listado/programa pendiente:
- * - 'ROJO': Fecha actual >= fechaRequerida + diasTolerancia.
- * - 'AMARILLO': Fecha actual == (fechaRequerida + diasTolerancia - 1 día).
- * - 'VERDE': A tiempo / dentro del plazo seguro.
- */
-function calcularSemaforo(fechaRequeridaStr: string, diasTolerancia: number = 3): 'ROJO' | 'AMARILLO' | 'VERDE' {
-  if (!fechaRequeridaStr) return 'VERDE';
-  const solo = fechaRequeridaStr.includes('T') ? fechaRequeridaStr.slice(0, 10) : fechaRequeridaStr;
-  const [y, m, d] = solo.split('-').map(Number);
-  if (!y || !m || !d) return 'VERDE';
-
-  const fechaReq = new Date(y, m - 1, d);
-  fechaReq.setHours(0, 0, 0, 0);
-
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-
-  const diffTiempo = hoy.getTime() - fechaReq.getTime();
-  const diasTranscurridos = Math.floor(diffTiempo / (1000 * 60 * 60 * 24));
-
-  if (diasTranscurridos >= diasTolerancia) {
-    return 'ROJO';
-  }
-  if (diasTranscurridos === diasTolerancia - 1) {
-    return 'AMARILLO';
-  }
-  return 'VERDE';
 }
 
 function IndicadorProgresoFrente({
@@ -358,6 +329,9 @@ export function ListadosAlmacenistasGrid({
       <tbody className="bg-app-surface">
         {gruposConProgramas.map((grupo, groupIdx) => {
           const { almacenista, items } = grupo;
+          const rojos = disableSemaforo ? 0 : items.filter((item) =>
+            calcularSemaforoListado(item.fechaRequerida, item.lineaProduccion.diasTolerancia ?? 3) === 'ROJO',
+          ).length;
 
           return (
             <Fragment key={`alm-group-${almacenista.id}`}>
@@ -383,7 +357,7 @@ export function ListadosAlmacenistasGrid({
                         : 'py-1.5 px-3',
                   )}
                 >
-                  <div className="flex items-center justify-between gap-3 leading-none">
+                  <div className="flex flex-wrap items-center justify-start gap-3 leading-none">
                     <div className="flex items-center gap-3 min-w-0">
                       {almacenista.fotoUrl ? (
                         <img
@@ -424,7 +398,7 @@ export function ListadosAlmacenistasGrid({
                       )}
                       <span
                         className={cn(
-                          'font-black text-text-primary uppercase tracking-wide truncate transition-all',
+                          'font-black text-text-primary uppercase tracking-wide transition-all',
                           density === 'spacious'
                             ? 'text-base sm:text-lg'
                             : density === 'normal'
@@ -435,18 +409,16 @@ export function ListadosAlmacenistasGrid({
                         {almacenista.nombre}
                       </span>
                     </div>
-                    <span
-                      className={cn(
-                        'rounded-full font-mono font-black bg-brand-primary/12 text-brand-primary border border-brand-primary/25 shrink-0 transition-all',
-                        density === 'spacious'
-                          ? 'px-3 py-1.5 text-sm'
-                          : density === 'normal'
-                            ? 'px-2.5 py-1 text-xs'
-                            : 'px-2 py-0.5 text-[11px]',
+                    <div className="ml-1 flex shrink-0 items-center gap-3">
+                      <span className={cn("text-[11px] font-black uppercase tracking-wide sm:text-xs", items.length > 0 && rojos === items.length ? "text-danger" : "text-text-secondary")}>
+                        TOTAL <span className={cn("tabular-nums", items.length > 0 && rojos === items.length ? "text-danger" : "text-text-primary")}>{items.length}</span>
+                      </span>
+                      {!(items.length > 0 && rojos === items.length) && (
+                        <span className="text-[11px] font-black tabular-nums text-danger sm:text-xs" title={`${rojos} listados en rojo`}>
+                          {rojos}
+                        </span>
                       )}
-                    >
-                      {items.length}
-                    </span>
+                    </div>
                   </div>
                 </td>
               </tr>
@@ -466,7 +438,7 @@ export function ListadosAlmacenistasGrid({
                 const semaforo =
                   disableSemaforo || estadoPrograma === 'DESCONTADO'
                     ? 'VERDE'
-                    : calcularSemaforo(
+                    : calcularSemaforoListado(
                         item.fechaRequerida,
                         item.lineaProduccion.diasTolerancia ?? 3,
                       );
