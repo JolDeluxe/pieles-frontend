@@ -15,6 +15,9 @@ import { useAuthSession } from '@/app/providers/auth-provider';
  */
 const LoginPage = lazy(() => import('@/features/auth').then((m) => ({ default: m.LoginPage })));
 const UsersPage = lazy(() => import('@/features/users/pages/users-page').then((m) => ({ default: m.UsersPage })));
+const UsersBirthdaysPage = lazy(() =>
+  import('@/features/users/pages/users-birthdays-page').then((m) => ({ default: m.UsersBirthdaysPage })),
+);
 const LineasPage = lazy(() => import('@/features/lineas').then((m) => ({ default: m.LineasPage })));
 const ListadosLayoutPage = lazy(() =>
   import('@/features/listados/pages/listados-layout-page').then((m) => ({ default: m.ListadosLayoutPage })),
@@ -227,6 +230,22 @@ export const routes: RouteObject[] = [
                   fallbackRoute={ROUTES.LISTADOS}
                 >
                   {withSuspense(<UsersPage />)}
+                </RequirePermission>
+              </RequireRole>
+            ),
+          },
+          {
+            path: ROUTES.USUARIOS_CUMPLEANOS,
+            element: (
+              <RequireRole
+                allowedRoles={['SUPER_ADMIN', 'ADMIN', 'VISUALIZADOR']}
+                fallbackRoute={ROUTES.LISTADOS}
+              >
+                <RequirePermission
+                  permission={PERMISOS.USUARIO_VER}
+                  fallbackRoute={ROUTES.LISTADOS}
+                >
+                  {withSuspense(<UsersBirthdaysPage />)}
                 </RequirePermission>
               </RequireRole>
             ),

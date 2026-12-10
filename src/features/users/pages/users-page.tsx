@@ -18,6 +18,7 @@ import { UserDetailModal } from '../components/user-detail-modal';
 import { UserFormModal } from '../components/user-form-modal';
 import { UserResetPasswordModal } from '../components/user-reset-password-modal';
 import { UserDeactivateModal } from '../components/user-deactivate-modal';
+import { UsersNav } from '../components/users-nav';
 import { useAuth } from '@/features/auth/hooks/use-auth';
 import { usersApi } from '../api/users-api';
 import type { UsuarioItem } from '../types/users.types';
@@ -183,7 +184,11 @@ export function UsersPage(): ReactNode {
           return <span className="text-text-muted text-xs">—</span>;
         }
         if (!row.lineasAsignadas || row.lineasAsignadas.length === 0) {
-          return (
+          return row.tipoSurtidoAlmacen?.toUpperCase() === 'SIN_LINEAS' ? (
+            <span className="text-xs font-medium text-text-muted italic">
+              Sin líneas
+            </span>
+          ) : (
             <span className="text-xs font-medium text-text-secondary">
               Todas las líneas
             </span>
@@ -295,6 +300,7 @@ export function UsersPage(): ReactNode {
 
   return (
     <div className="space-y-6">
+      <UsersNav />
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

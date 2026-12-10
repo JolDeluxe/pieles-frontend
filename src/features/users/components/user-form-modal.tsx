@@ -263,7 +263,7 @@ export function UserFormModal({
   const [rolId, setRolId] = useState<number>(0);
   const [departamentoId, setDepartamentoId] = useState<number | undefined>(undefined);
   const [lineasConfigMap, setLineasConfigMap] = useState<Record<number, TipoAsignacionLinea>>({});
-  const [modoLineas, setModoLineas] = useState<'TODAS' | 'ESPECIFICAS'>('TODAS');
+  const [modoLineas, setModoLineas] = useState<'TODAS' | 'ESPECIFICAS' | 'SIN_LINEAS'>('TODAS');
 
   // Alcance acumulativo del módulo VALES
   const [areasVale, setAreasVale] = useState<AreaValeAuth[]>([]);
@@ -321,7 +321,9 @@ export function UserFormModal({
             ? targetPielesId
             : (user.departamento?.id ?? targetPielesId),
         );
-        if (user.lineasAsignadas && user.lineasAsignadas.length > 0) {
+        const fallbackModo =
+          user.tipoSurtidoAlmacen?.toUpperCase() === 'SIN_LINEAS' ? 'SIN_LINEAS' : 'TODAS';
+        if (user.lineasAsignadas && user.lineasAsignadas.length > 0 && fallbackModo !== 'SIN_LINEAS') {
           const activeLinesIds = new Set(availableLines.map((l) => l.id));
           const map: Record<number, TipoAsignacionLinea> = {};
           user.lineasAsignadas
@@ -333,7 +335,7 @@ export function UserFormModal({
           setModoLineas(Object.keys(map).length > 0 ? 'ESPECIFICAS' : 'TODAS');
         } else {
           setLineasConfigMap({});
-          setModoLineas('TODAS');
+          setModoLineas(fallbackModo);
         }
 
         setAreasVale(user.areasVale ?? []);
@@ -493,7 +495,12 @@ export function UserFormModal({
         : [];
       const lineas = lineasConfig.map((c) => c.lineaProduccionId);
       const rolCodigo = selectedRole?.codigo;
-      const tipoSurtidoCalculado = rolCodigo === 'ALMACENISTA' ? 'TODOS' : null;
+      const tipoSurtidoCalculado =
+        rolCodigo === 'ALMACENISTA'
+          ? modoLineas === 'SIN_LINEAS'
+            ? 'SIN_LINEAS'
+            : 'TODOS'
+          : null;
       const tipoMaterialAuditorCalculado = rolCodigo === 'AUDITOR' ? 'TODOS' : null;
 
       const activeDeptoValeIdsSet = new Set(availableDepartamentosVale.map((d) => d.id));
@@ -861,30 +868,32 @@ export function UserFormModal({
                 <span className="text-2xs text-text-muted">
                   {modoLineas === 'TODAS'
                     ? 'Acceso global (todas)'
-                    : `${Object.keys(lineasConfigMap).length} seleccionada(s)`}
+                    : modoLineas === 'SIN_LINEAS'
+                      ? 'Sin líneas (solo cumpleaños / consulta)'
+                      : `${Object.keys(lineasConfigMap).length} seleccionada(s)`}
                 </span>
               </div>
 
-              {/* Selector de modo: Todas vs Específicas */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* Selector de modo: Todas vs Específicas vs Sin líneas */}
+              <div className="grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     setModoLineas('TODAS');
                     setLineasConfigMap({});
                   }}
-                  className={`py-1.5 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
+                  className={`py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
                     modoLineas === 'TODAS'
                       ? 'bg-marca-primario/10 border-marca-primario/30 text-marca-primario font-semibold'
                       : 'bg-app-surface border-border text-text-secondary hover:bg-app-surface-muted'
                   }`}
                 >
-                  Todas las líneas (Encargado / Comodín)
+                  Todas las líneas
                 </button>
                 <button
                   type="button"
                   onClick={() => setModoLineas('ESPECIFICAS')}
-                  className={`py-1.5 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
+                  className={`py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
                     modoLineas === 'ESPECIFICAS'
                       ? 'bg-marca-primario/10 border-marca-primario/30 text-marca-primario font-semibold'
                       : 'bg-app-surface border-border text-text-secondary hover:bg-app-surface-muted'
@@ -892,11 +901,29 @@ export function UserFormModal({
                 >
                   Líneas específicas
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModoLineas('SIN_LINEAS');
+                    setLineasConfigMap({});
+                  }}
+                  className={`py-1.5 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer text-center ${
+                    modoLineas === 'SIN_LINEAS'
+                      ? 'bg-marca-primario/10 border-marca-primario/30 text-marca-primario font-semibold'
+                      : 'bg-app-surface border-border text-text-secondary hover:bg-app-surface-muted'
+                  }`}
+                >
+                  Sin líneas
+                </button>
               </div>
 
               {modoLineas === 'TODAS' ? (
                 <p className="text-2xs text-text-muted italic px-1">
                   Puede separar y entregar en todas las líneas de producción activas (sin tener línea fija en el tablero de proyección).
+                </p>
+              ) : modoLineas === 'SIN_LINEAS' ? (
+                <p className="text-2xs text-text-muted italic px-1">
+                  No tiene líneas asignadas; no podrá ver ni operar listados en almacén.
                 </p>
               ) : availableLines.length > 0 ? (
                 (() => {

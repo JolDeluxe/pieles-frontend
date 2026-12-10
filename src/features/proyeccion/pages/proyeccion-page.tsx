@@ -592,7 +592,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
             <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-brand-primary/5 blur-3xl" />
             <div className={cn(
               'relative w-full',
-              birthdayProjectionFullscreen ? 'projection-birthday-fullscreen-inner max-w-none' : 'mx-auto max-w-7xl',
+              birthdayProjectionFullscreen && 'projection-birthday-fullscreen-inner max-w-none',
             )}>
               <header className={cn(
                 'flex flex-wrap items-end justify-between gap-5 border-b border-border/70',
@@ -633,7 +633,13 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
                 ) : (
                   <div className={cn(
                     'grid gap-4 lg:gap-5',
-                    birthdayProjectionFullscreen ? 'projection-birthday-grid' : 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3',
+                    birthdayProjectionFullscreen
+                      ? 'projection-birthday-grid'
+                      : !todaysBirthdayGroup && upcomingBirthdayGroups.length === 1
+                        ? 'grid-cols-1 max-w-3xl mx-auto'
+                        : !todaysBirthdayGroup && upcomingBirthdayGroups.length === 2
+                          ? 'grid-cols-1 lg:grid-cols-2'
+                          : 'grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3',
                   )}>
                     {todaysBirthdayGroup && (
                       <article className={cn(
@@ -686,34 +692,96 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
                       </article>
                     )}
 
-                    {upcomingBirthdayGroups.map((group, groupIndex) => (
-                      <article
-                        key={group.day}
-                        className={cn(
-                          'birthday-card flex items-center gap-4 rounded-2xl border border-border/80 bg-app-surface-muted/35 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand-primary/35 hover:bg-app-surface-muted/70 hover:shadow-md sm:gap-5',
-                          birthdayProjectionFullscreen ? 'projection-birthday-group' : 'min-h-32 p-4 sm:p-5',
-                        )}
-                        style={{ animationDelay: `${200 + Math.min(groupIndex, 10) * 90}ms` }}
-                      >
-                        <div className="flex shrink-0 flex-col items-center justify-center border-r border-border pr-4 text-center sm:pr-5">
-                          <span className="fuente-titulos text-5xl leading-none text-brand-primary sm:text-6xl">{group.day}</span>
-                          <span className="mt-1 text-[10px] font-black uppercase tracking-widest text-brand-secondary sm:text-xs">{birthdayMonthTitle}</span>
-                        </div>
-                        <div className="grid min-w-0 flex-1 grid-cols-1 gap-2">
-                          {group.people.map((person) => (
-                            <div key={person.id} className="flex min-w-0 items-center gap-3">
-                              <div className={cn(
-                                'flex shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-brand-primary/10 font-bold text-brand-primary shadow-sm',
-                                'h-14 w-14 text-base sm:h-16 sm:w-16',
-                              )}>
-                                {person.fotoUrl ? <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" /> : <span>{person.nombre.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}
+                    {upcomingBirthdayGroups.map((group, groupIndex) => {
+                      const isFewCards = !todaysBirthdayGroup && upcomingBirthdayGroups.length <= 2;
+                      const isMediumCards = !todaysBirthdayGroup && !isFewCards && upcomingBirthdayGroups.length <= 4;
+
+                      return (
+                        <article
+                          key={group.day}
+                          className={cn(
+                            'birthday-card flex items-center gap-4 rounded-2xl border border-border/80 bg-app-surface-muted/35 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-brand-primary/35 hover:bg-app-surface-muted/70 hover:shadow-md sm:gap-6',
+                            birthdayProjectionFullscreen && !isFewCards
+                              ? 'projection-birthday-group'
+                              : isFewCards
+                                ? 'min-h-52 p-6 sm:p-8'
+                                : isMediumCards
+                                  ? 'min-h-40 p-5 sm:p-6'
+                                  : 'min-h-32 p-4 sm:p-5',
+                          )}
+                          style={{ animationDelay: `${200 + Math.min(groupIndex, 10) * 90}ms` }}
+                        >
+                          <div
+                            className={cn(
+                              'flex shrink-0 flex-col items-center justify-center border-r border-border text-center',
+                              isFewCards ? 'pr-6 sm:pr-8' : 'pr-4 sm:pr-5',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'fuente-titulos leading-none text-brand-primary',
+                                isFewCards
+                                  ? 'text-7xl sm:text-8xl'
+                                  : isMediumCards
+                                    ? 'text-6xl sm:text-7xl'
+                                    : 'text-5xl sm:text-6xl',
+                              )}
+                            >
+                              {group.day}
+                            </span>
+                            <span
+                              className={cn(
+                                'mt-1 font-black uppercase tracking-widest text-brand-secondary',
+                                isFewCards ? 'text-xs sm:text-sm' : 'text-[10px] sm:text-xs',
+                              )}
+                            >
+                              {birthdayMonthTitle}
+                            </span>
+                          </div>
+                          <div className="grid min-w-0 flex-1 grid-cols-1 gap-3">
+                            {group.people.map((person) => (
+                              <div key={person.id} className={cn('flex min-w-0 items-center', isFewCards ? 'gap-5' : 'gap-3.5')}>
+                                <div
+                                  className={cn(
+                                    'flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-white bg-brand-primary/10 font-bold text-brand-primary shadow-md',
+                                    isFewCards
+                                      ? 'h-28 w-28 text-3xl sm:h-36 sm:w-36'
+                                      : isMediumCards
+                                        ? 'h-20 w-20 text-2xl sm:h-24 sm:w-24'
+                                        : 'h-16 w-16 text-lg sm:h-20 sm:w-20',
+                                  )}
+                                >
+                                  {person.fotoUrl ? (
+                                    <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" />
+                                  ) : (
+                                    <span>
+                                      {person.nombre
+                                        .split(/\s+/)
+                                        .slice(0, 2)
+                                        .map((part) => part[0])
+                                        .join('')
+                                        .toUpperCase()}
+                                    </span>
+                                  )}
+                                </div>
+                                <p
+                                  className={cn(
+                                    'min-w-0 whitespace-normal font-bold leading-snug text-text-primary',
+                                    isFewCards
+                                      ? 'text-xl sm:text-2xl'
+                                      : isMediumCards
+                                        ? 'text-base sm:text-lg'
+                                        : 'text-sm sm:text-base',
+                                  )}
+                                >
+                                  {person.nombre}
+                                </p>
                               </div>
-                              <p className="min-w-0 whitespace-normal text-sm font-bold leading-snug text-text-primary">{person.nombre}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
+                            ))}
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 )}
               </div>

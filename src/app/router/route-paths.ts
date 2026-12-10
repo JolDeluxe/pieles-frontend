@@ -20,6 +20,7 @@ export const ROUTES = {
 
   /** Módulo de Usuarios */
   USUARIOS: '/usuarios',
+  USUARIOS_CUMPLEANOS: '/usuarios/cumpleanos',
 
   /** Módulo de Líneas de Producción (Admin / SuperAdmin) */
   LINEAS: '/lineas',
