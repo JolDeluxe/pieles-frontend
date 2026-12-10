@@ -2,12 +2,14 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Icon } from '@/components/ui/icon';
 import { ROUTES } from '@/app/router/route-paths';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 
 interface UserMenuUser {
   nombre?: string;
   usuario?: string;
   rol?: string;
   imagen?: string;
+  fotoUrl?: string | null;
 }
 
 interface UserMenuProps {
@@ -45,7 +47,11 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
   };
 
   const displayName = user?.nombre ?? 'Usuario';
-  const displayRole = user?.rol ? user.rol.replace(/_/g, ' ').toLowerCase() : 'Rol';
+  const avatarUrl = resolveAssetUrl(user?.fotoUrl ?? user?.imagen);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [avatarUrl]);
 
   return (
     <div className="relative" ref={menuRef}>
@@ -62,15 +68,12 @@ export function UserMenu({ user, onLogout }: UserMenuProps) {
           <p className="text-sm font-semibold text-marca-primario">
             {displayName}
           </p>
-          <p className="text-xs text-slate-500 capitalize">
-            {displayRole}
-          </p>
         </div>
 
         <div className="w-10 h-10 rounded-full bg-marca-secundario flex items-center justify-center overflow-hidden border border-marca-secundario/20 shrink-0 shadow-sm">
-          {user?.imagen && !imageFailed ? (
+          {avatarUrl && !imageFailed ? (
             <img
-              src={user.imagen}
+              src={avatarUrl}
               alt={`Avatar de ${displayName}`}
               className="w-full h-full object-cover animate-in fade-in duration-300"
               onError={() => setImageFailed(true)}

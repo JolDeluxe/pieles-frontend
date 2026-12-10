@@ -9,7 +9,7 @@ interface NavbarProps {
   /** Todos los módulos para resolver el módulo activo */
   navItems: NavItem[];
   /** Usuario actual (viene del AuthProvider) */
-  user: { nombre?: string; usuario?: string; rol?: string; imagen?: string } | null;
+  user: { nombre?: string; usuario?: string; rol?: string; imagen?: string; fotoUrl?: string | null } | null;
   onLogout: () => void;
 }
 

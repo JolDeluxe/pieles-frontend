@@ -34,6 +34,7 @@ export interface UsuarioAuth {
   permisos?: string[];
   activo?: boolean;
   imagen?: string;
+  fotoUrl?: string | null;
 }
 
 export interface BackendUsuarioPayload {
@@ -52,6 +53,7 @@ export interface BackendUsuarioPayload {
   permisos?: string[];
   activo?: boolean;
   imagen?: string;
+  fotoUrl?: string | null;
 }
 
 export interface LoginCredentials {

@@ -13,7 +13,7 @@ import type { NavItem } from '@/shared/types/navigation.types';
 
 export interface DashboardLayoutProps {
   navItems?: NavItem[];
-  user?: { nombre?: string; usuario?: string; rol?: string; imagen?: string } | null;
+  user?: { nombre?: string; usuario?: string; rol?: string; imagen?: string; fotoUrl?: string | null } | null;
   onLogout?: () => void;
 }
 
