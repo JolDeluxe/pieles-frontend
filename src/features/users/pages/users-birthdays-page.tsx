@@ -5,6 +5,7 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { usersApi } from '../api/users-api';
 import { UsersNav } from '../components/users-nav';
 import type { UserBirthdayItem } from '../types/users.types';
@@ -204,7 +205,7 @@ export function UsersBirthdaysPage(): ReactNode {
                         >
                           <div className="w-9 h-9 rounded-full overflow-hidden bg-marca-primario/10 text-marca-primario flex items-center justify-center text-xs font-bold shrink-0">
                             {person.fotoUrl ? (
-                              <img src={person.fotoUrl} alt="" className="w-full h-full object-cover" />
+                              <img src={resolveAssetUrl(person.fotoUrl) ?? ''} alt="" className="w-full h-full object-cover" />
                             ) : (
                               <span>{initials}</span>
                             )}

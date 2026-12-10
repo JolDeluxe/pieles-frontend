@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils/cn';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { usePermissions } from '@/shared/hooks/use-permissions';
 import { useLayoutUI } from '@/layouts/use-layout-ui';
 
@@ -674,7 +675,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
                                   className="birthday-photo flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-app-surface text-xl font-bold text-brand-primary shadow-lg sm:h-24 sm:w-24"
                                   style={{ animationDelay: `${300 + index * 180}ms, ${1100 + index * 400}ms, ${1100 + index * 400}ms` }}
                                 >
-                                  {person.fotoUrl ? <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" /> : <span>{person.nombre.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}
+                                  {person.fotoUrl ? <img src={resolveAssetUrl(person.fotoUrl) ?? ''} alt="" className="h-full w-full object-cover" /> : <span>{person.nombre.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}</span>}
                                 </div>
                               ))}
                             </div>
@@ -752,7 +753,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
                                   )}
                                 >
                                   {person.fotoUrl ? (
-                                    <img src={person.fotoUrl} alt="" className="h-full w-full object-cover" />
+                                    <img src={resolveAssetUrl(person.fotoUrl) ?? ''} alt="" className="h-full w-full object-cover" />
                                   ) : (
                                     <span>
                                       {person.nombre

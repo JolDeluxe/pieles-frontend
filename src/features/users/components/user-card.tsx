@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import {
   UserStatusBadge,
   UserRoleBadge,
@@ -42,7 +43,7 @@ export function UserCard({
         <div className="flex items-center gap-3">
           {user.fotoUrl ? (
             <img
-              src={user.fotoUrl}
+              src={resolveAssetUrl(user.fotoUrl) ?? ''}
               alt={user.nombre}
               className="w-12 h-12 rounded-full object-cover border-2 border-marca-primario/25 shrink-0 shadow-xs"
             />

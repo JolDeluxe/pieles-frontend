@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Icon } from '@/components/ui/icon';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { Spinner } from '@/components/ui/spinner';
 import { usersApi } from '../api/users-api';
 import type {
@@ -313,7 +314,7 @@ export function UserFormModal({
         setFechaNacimientoPartes(obtenerPartesFechaNacimiento(user.fechaDeNacimiento));
         setPassword('');
         setFotoFile(null);
-        setFotoPreview(user.fotoUrl || null);
+        setFotoPreview(resolveAssetUrl(user.fotoUrl) || null);
         setEliminarFoto(false);
         setRolId(user.rol.id);
         setDepartamentoId(

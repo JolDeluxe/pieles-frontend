@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
@@ -149,7 +150,7 @@ export function UsersPage(): ReactNode {
         <div className="flex items-center gap-3.5">
           {row.fotoUrl ? (
             <img
-              src={row.fotoUrl}
+              src={resolveAssetUrl(row.fotoUrl) ?? ''}
               alt={row.nombre}
               className="w-12 h-12 rounded-full object-cover border-2 border-marca-primario/25 shrink-0 shadow-xs"
             />

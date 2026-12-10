@@ -2,6 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/modal';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { Spinner } from '@/components/ui/spinner';
 import { usersApi } from '../api/users-api';
 import { UserStatusBadge, UserRoleBadge } from './user-status-badge';
@@ -108,7 +109,7 @@ export function UserDetailModal({
         <div className="flex items-center gap-4 pb-5 border-b border-border">
           {user.fotoUrl ? (
             <img
-              src={user.fotoUrl}
+              src={resolveAssetUrl(user.fotoUrl) ?? ''}
               alt={user.nombre}
               className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-marca-primario/30 shrink-0 shadow-sm"
             />

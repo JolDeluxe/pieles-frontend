@@ -2,6 +2,7 @@ import { useMemo, Fragment, type ReactNode } from 'react';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils/cn';
+import { resolveAssetUrl } from '@/lib/utils/asset-url';
 import { calcularSemaforoListado } from '../utils/semaforo-listado';
 import type {
   ListadoItem,
@@ -361,7 +362,7 @@ export function ListadosAlmacenistasGrid({
                     <div className="flex items-center gap-3 min-w-0">
                       {almacenista.fotoUrl ? (
                         <img
-                          src={almacenista.fotoUrl}
+                          src={resolveAssetUrl(almacenista.fotoUrl) ?? ''}
                           alt={almacenista.nombre}
                           className={cn(
                             'rounded-full object-cover border-2 border-brand-primary/40 shrink-0 shadow-xs transition-all',
