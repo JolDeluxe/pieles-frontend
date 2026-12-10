@@ -368,7 +368,9 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
       className={cn(
         'w-full select-none transition-colors',
         birthdayProjectionFullscreen ? 'projection-birthday-fullscreen' : 'space-y-2.5',
-        fullscreenMode && !birthdayProjectionFullscreen ? 'bg-app-surface' : '',
+        fullscreenMode && !birthdayProjectionFullscreen
+          ? 'bg-app-surface h-dvh overflow-y-auto custom-scrollbar p-2 sm:p-4'
+          : '',
       )}
     >
       {/* ─── ENCABEZADO MULTIFUNCIÓN DE PROYECCIÓN (REACTIVO AL ACERCAR EL CURSOR) ─── */}
@@ -582,13 +584,13 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
         key={activeTab}
         className={cn(
           'animate-in fade-in duration-300',
-          birthdayProjectionFullscreen && 'min-h-0 flex-1 overflow-hidden',
+          birthdayProjectionFullscreen && 'flex flex-col min-h-0 flex-1 overflow-hidden',
         )}
       >
         {activeTab === 'cumpleaños' ? (
           <section className={cn(
             'relative overflow-hidden rounded-3xl border border-brand-primary/15 bg-app-surface shadow-sm',
-            birthdayProjectionFullscreen ? 'projection-birthday-fullscreen-panel' : 'p-5 sm:p-8 lg:p-10',
+            birthdayProjectionFullscreen ? 'projection-birthday-fullscreen-panel min-h-0 flex-1' : 'p-5 sm:p-8 lg:p-10',
           )}>
             <div className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-brand-primary/5 blur-3xl" />
             <div className={cn(
