@@ -88,7 +88,7 @@ export function ListadosAdministracionPage(): ReactNode {
   const canSeparar = hasPermission('listado:separar'); // Entrega Afectada
   const canEntregar = hasPermission('listado:entregar'); // Regreso de Material (solo Admin/SuperAdmin si aplica)
   const canDescontar = hasPermission('listado:descontar'); // Descontado de Sistema
-  const canRetroceder = hasPermission('listado:retroceder');
+  const canRetroceder = (rol === 'ADMIN' || rol === 'SUPER_ADMIN') && hasPermission('listado:retroceder');
   const canCancelar = hasPermission('listado:cancelar');
   const vistaContador = activeTab === 'por-afectar'
     ? 'ADMIN_POR_AFECTAR'

@@ -40,7 +40,7 @@ export function ListadosAuditoriaPage(): ReactNode {
   const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
   const canDescontar = hasPermission('listado:descontar');
-  const canRetroceder = hasPermission('listado:retroceder');
+  const canRetroceder = (rol === 'ADMIN' || rol === 'SUPER_ADMIN') && hasPermission('listado:retroceder');
   const canEditar = hasPermission('listado:editar');
   const canCancelar = hasPermission('listado:cancelar');
 

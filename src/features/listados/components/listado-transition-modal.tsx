@@ -23,6 +23,7 @@ export interface ListadoTransitionModalProps {
 }
 
 const MOTIVOS_RETROCESO_LISTADO = [
+  'Avanzada por error',
   'Material faltante para completar el lote',
   'Material no cumple especificación de calidad',
   'Ajuste en número de programa o componentes',

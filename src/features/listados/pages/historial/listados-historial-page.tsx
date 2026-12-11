@@ -48,7 +48,7 @@ const MESES = [
 export function ListadosHistorialPage(): ReactNode {
   const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
-  const canRetroceder = hasPermission('listado:retroceder');
+  const canRetroceder = (rol === 'ADMIN' || rol === 'SUPER_ADMIN') && hasPermission('listado:retroceder');
   const canEditar = hasPermission('listado:editar');
   const canCancelar = hasPermission('listado:cancelar');
 

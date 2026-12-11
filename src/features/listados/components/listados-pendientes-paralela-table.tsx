@@ -428,7 +428,8 @@ function MenuAccionesFila({
               )}
 
             {/* Retroceder estado del programa */}
-            {acciones.canRetroceder &&
+            {(rol === 'ADMIN' || rol === 'SUPER_ADMIN') &&
+              acciones.canRetroceder &&
               (acciones.onRetroceder || acciones.onRetrocederFrente) &&
               (estadoPrograma === 'SEPARADO' || estadoPrograma === 'ENTREGADO') && (
                 <button

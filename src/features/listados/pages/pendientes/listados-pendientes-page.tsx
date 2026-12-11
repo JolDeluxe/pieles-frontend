@@ -44,7 +44,7 @@ export function ListadosPendientesPage(): ReactNode {
   const canSeparar = !isAlmacenista && hasPermission('listado:separar');
   const canEntregar = !isAlmacenista && hasPermission('listado:entregar');
   const canDescontar = hasPermission('listado:descontar');
-  const canRetroceder = !isAlmacenista && hasPermission('listado:retroceder');
+  const canRetroceder = (rol === 'ADMIN' || rol === 'SUPER_ADMIN') && hasPermission('listado:retroceder');
   const canCancelar = !isAlmacenista && hasPermission('listado:cancelar');
   const canEditar = !isAlmacenista && hasPermission('listado:editar');
 

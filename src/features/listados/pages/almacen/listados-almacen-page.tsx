@@ -32,11 +32,11 @@ function formatFecha(fechaStr: string): string {
  * - ACCESORIOS (Derecha): NO | LISTADO | Fecha Req. | Estado | Línea | DIR | IND | BOL | Acciones
  */
 export function ListadosAlmacenPage(): ReactNode {
-  const { user, hasPermission } = usePermissions();
+  const { user, rol, hasPermission } = usePermissions();
   const canVer = hasPermission('listado:ver');
   const canSeparar = hasPermission('listado:separar');
   const canEntregar = hasPermission('listado:entregar');
-  const canRetroceder = hasPermission('listado:retroceder');
+  const canRetroceder = (rol === 'ADMIN' || rol === 'SUPER_ADMIN') && hasPermission('listado:retroceder');
   const canCancelar = hasPermission('listado:cancelar');
   const canInteract = canSeparar || canEntregar;
 

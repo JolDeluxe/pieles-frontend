@@ -211,6 +211,7 @@ function MenuAccionesAuditoria({
     frenteCol?.estado === 'ENTREGADO';
 
   const puedeRetrocederEste =
+    (rol === 'ADMIN' || rol === 'SUPER_ADMIN') &&
     acciones.canRetroceder &&
     puedeOperar &&
     (frenteCol?.estado === 'ENTREGADO' || frenteCol?.estado === 'SEPARADO');

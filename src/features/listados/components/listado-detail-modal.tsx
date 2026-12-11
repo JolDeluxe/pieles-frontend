@@ -163,7 +163,8 @@ export function ListadoDetailModal({
 
   const canSeparar = Boolean(allowOperar) && Boolean(allowSeparar) && can(PERMISOS.LISTADO_SEPARAR);
   const canEntregar = Boolean(allowOperar) && can(PERMISOS.LISTADO_ENTREGAR);
-  const canRetroceder = Boolean(allowOperar) && can(PERMISOS.LISTADO_RETROCEDER);
+  const isAdminRole = rol === 'ADMIN' || rol === 'SUPER_ADMIN';
+  const canRetroceder = isAdminRole && Boolean(allowOperar) && can(PERMISOS.LISTADO_RETROCEDER);
   const canDescontar = Boolean(allowOperar) && can(PERMISOS.LISTADO_DESCONTAR);
 
   const handleSepararFrente = async (tipoFrente: TipoFrenteMaterial) => {
