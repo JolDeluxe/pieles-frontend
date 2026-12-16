@@ -820,6 +820,7 @@ export function ProyeccionPage(props?: ProyeccionPageProps): ReactNode {
               contadores={contadoresListados}
               contadoresLoading={isLoadingContadoresListados}
               contadoresError={errorContadoresListados}
+              showPorcentajes
               allowSelection={false}
               hideActions={true}
               compact={Math.max(listadosBota.length, listadosAccesorios.length) > 18}

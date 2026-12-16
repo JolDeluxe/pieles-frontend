@@ -61,6 +61,7 @@ interface ListadosParalelaTableProps {
   headerRight?: ReactNode;
   disableSemaforo?: boolean;
   showDescontadoInLegend?: boolean;
+  showPorcentajes?: boolean;
   compact?: boolean;
   contadores?: ListadosContadores | null;
   contadoresLoading?: boolean;
@@ -108,12 +109,63 @@ function ContadorAreaHeader({
   );
 }
 
-function ResumenContadores({ contadores }: { contadores: ListadosContadores }) {
-  const todosEnRojo = contadores.general.total > 0 && contadores.general.rojo === contadores.general.total;
+function calcularMetricasContadores(total: number, rojo: number) {
+  const safeTotal = Math.max(0, total);
+  const safeRojo = Math.min(safeTotal, Math.max(0, rojo));
+  const enTiempo = safeTotal - safeRojo;
+  const porcentajeFaltante = safeTotal > 0 ? ((safeRojo / safeTotal) * 100).toFixed(2) : '0.00';
+  const porcentajeEfectividad = safeTotal > 0 ? ((enTiempo / safeTotal) * 100).toFixed(2) : '0.00';
+  const todosEnRojo = safeTotal > 0 && safeRojo === safeTotal;
+  return {
+    safeTotal,
+    safeRojo,
+    enTiempo,
+    porcentajeFaltante,
+    porcentajeEfectividad,
+    todosEnRojo,
+  };
+}
+
+function ResumenContadores({
+  contadores,
+  showPorcentajes = false,
+}: {
+  contadores: ListadosContadores;
+  showPorcentajes?: boolean;
+}) {
+  const {
+    safeTotal,
+    safeRojo,
+    porcentajeFaltante,
+    porcentajeEfectividad,
+    todosEnRojo,
+  } = calcularMetricasContadores(contadores.general.total, contadores.general.rojo);
+
   return (
-    <section aria-label="Total de listados" className="flex flex-wrap items-center gap-3 rounded-lg border border-border/80 bg-app-surface/90 px-3 py-2 text-xs shadow-2xs">
-      <span className={cn("font-black tracking-wide", todosEnRojo ? "text-danger" : "text-text-primary")}>TOTAL <span className="tabular-nums">{contadores.general.total}</span></span>
-      {!todosEnRojo && <span className="font-black tabular-nums text-danger" title={`${contadores.general.rojo} listados en rojo`}>{contadores.general.rojo}</span>}
+    <section aria-label="Total de listados" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-0.5 py-1">
+      <div className="flex items-baseline gap-2.5">
+        <span className={cn("text-sm sm:text-base font-black tracking-wide uppercase", todosEnRojo ? "text-danger" : "text-text-primary")}>
+          TOTAL <span className="tabular-nums">{safeTotal}</span>
+        </span>
+        {(showPorcentajes || !todosEnRojo) && (
+          <span className="text-sm sm:text-base font-black tabular-nums text-danger" title={`${safeRojo} listados fuera de tiempo`}>
+            {safeRojo}
+          </span>
+        )}
+      </div>
+      {showPorcentajes && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l border-border/80 pl-4">
+          <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+            <span className="text-sm sm:text-base font-black tabular-nums text-danger">{porcentajeFaltante}%</span>
+            <span className="text-xs sm:text-sm font-semibold text-text-secondary">Faltante</span>
+          </span>
+          <span className="text-text-muted/50 hidden sm:inline">·</span>
+          <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+            <span className="text-sm sm:text-base font-black tabular-nums text-emerald-600 dark:text-emerald-400">{porcentajeEfectividad}%</span>
+            <span className="text-xs sm:text-sm font-semibold text-text-secondary">Efectividad de avance</span>
+          </span>
+        </div>
+      )}
     </section>
   );
 }
@@ -557,6 +609,7 @@ export function ListadosPendientesParalelaTable({
   headerRight,
   disableSemaforo = false,
   showDescontadoInLegend = false,
+  showPorcentajes = false,
   compact = false,
   contadores = null,
   contadoresLoading = false,
@@ -587,7 +640,7 @@ export function ListadosPendientesParalelaTable({
   }, [accesoriosItems]);
 
   const contadoresSummary = contadores
-    ? <ResumenContadores contadores={contadores} />
+    ? <ResumenContadores contadores={contadores} showPorcentajes={showPorcentajes} />
     : contadoresLoading
       ? <p className="rounded-lg border border-border/70 bg-app-surface/80 px-3 py-2 text-xs text-text-muted">Calculando totales de la vista…</p>
       : contadoresError
@@ -711,13 +764,81 @@ export function ListadosPendientesParalelaTable({
 
   return (
     <div className={cn("w-full", compact ? "space-y-1.5" : "space-y-4")}>
+      {showPorcentajes && (
+        <section
+          aria-label="Total general y porcentajes de listados"
+          className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-0.5 py-0.5"
+        >
+          {contadores ? (() => {
+            const {
+              safeTotal,
+              safeRojo,
+              porcentajeFaltante,
+              porcentajeEfectividad,
+              todosEnRojo,
+            } = calcularMetricasContadores(contadores.general.total, contadores.general.rojo);
+            return (
+              <>
+                <div className="flex items-baseline gap-3">
+                  <span className={cn(
+                    "font-black tracking-wide uppercase",
+                    compact ? "text-xs sm:text-sm" : "text-sm sm:text-base",
+                    todosEnRojo ? "text-danger" : "text-text-primary"
+                  )}>
+                    TOTAL <span className="tabular-nums">{safeTotal}</span>
+                  </span>
+                  <span
+                    className={cn(
+                      "font-black tabular-nums text-danger",
+                      compact ? "text-xs sm:text-sm" : "text-sm sm:text-base"
+                    )}
+                    title={`${safeRojo} programas fuera de tiempo`}
+                  >
+                    {safeRojo}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-l border-border/80 pl-4">
+                  <span
+                    className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+                    title={`${safeRojo} de ${safeTotal} programas fuera de tiempo`}
+                  >
+                    <span className={cn("font-black tabular-nums text-danger", compact ? "text-xs sm:text-sm" : "text-sm sm:text-base")}>
+                      {porcentajeFaltante}%
+                    </span>
+                    <span className={cn("font-semibold text-text-secondary", compact ? "text-[11px] sm:text-xs" : "text-xs sm:text-sm")}>
+                      Faltante
+                    </span>
+                  </span>
+                  <span className="text-text-muted/50 hidden sm:inline">·</span>
+                  <span
+                    className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+                    title={`${safeTotal - safeRojo} de ${safeTotal} programas en tiempo`}
+                  >
+                    <span className={cn("font-black tabular-nums text-emerald-600 dark:text-emerald-400", compact ? "text-xs sm:text-sm" : "text-sm sm:text-base")}>
+                      {porcentajeEfectividad}%
+                    </span>
+                    <span className={cn("font-semibold text-text-secondary", compact ? "text-[11px] sm:text-xs" : "text-xs sm:text-sm")}>
+                      Efectividad de avance
+                    </span>
+                  </span>
+                </div>
+              </>
+            );
+          })() : contadoresLoading ? (
+            <span className="text-xs text-text-muted">Calculando totales y porcentajes…</span>
+          ) : contadoresError ? (
+            <span role="alert" className="text-xs text-danger">No se pudieron cargar los contadores</span>
+          ) : null}
+        </section>
+      )}
+
       {/* ─── Barra Superior de Leyenda de Progreso (Discreta y compacta) ────────── */}
       <div className={cn(
         "bg-app-surface/90 border border-border/80 rounded-lg shadow-2xs flex items-center justify-between text-text-muted gap-2 flex-wrap",
         compact ? "py-1 px-2.5 text-[11px]" : "py-1.5 px-3 text-xs gap-3"
       )}>
         <div className={cn("flex items-center flex-wrap", compact ? "gap-2.5 sm:gap-4" : "gap-3 sm:gap-5")}>
-          {contadores && (
+          {!showPorcentajes && contadores && (
             <span className="mr-1 inline-flex items-center gap-2 border-r border-border pr-3" aria-label="Total general de listados">
               {contadores.general.total > 0 && contadores.general.rojo === contadores.general.total ? (
                 <span className="text-[11px] font-black tracking-wide text-danger sm:text-xs">TOTAL <span className="tabular-nums">{contadores.general.total}</span></span>
@@ -726,8 +847,8 @@ export function ListadosPendientesParalelaTable({
               )}
             </span>
           )}
-          {!contadores && contadoresLoading && <span className="text-text-muted">Calculando total…</span>}
-          {!contadores && contadoresError && <span role="alert" className="text-danger">No se pudo cargar el total</span>}
+          {!showPorcentajes && !contadores && contadoresLoading && <span className="text-text-muted">Calculando total…</span>}
+          {!showPorcentajes && !contadores && contadoresError && <span role="alert" className="text-danger">No se pudo cargar el total</span>}
           <span className="flex items-center gap-1 font-medium">
             <Icon name="more_horiz" size={compact ? "14px" : "18px"} className="text-text-muted/70 shrink-0" />
             <span className="text-text-secondary font-semibold">Pendiente</span>

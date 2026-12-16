@@ -779,6 +779,7 @@ export function ListadosPendientesPage(): ReactNode {
         contadores={contadores}
         contadoresLoading={contadoresLoading}
         contadoresError={contadoresError}
+        showPorcentajes
         page={pagination.page}
         limit={pagination.limit}
         emptyMessage="Sin listados pendientes"

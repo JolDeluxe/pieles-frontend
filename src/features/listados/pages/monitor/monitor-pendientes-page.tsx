@@ -311,6 +311,7 @@ export function MonitorPendientesPage(): ReactNode {
         contadores={contadores}
         contadoresLoading={contadoresLoading}
         contadoresError={contadoresError}
+        showPorcentajes
         allowSelection={false}
         hideActions={true}
         highlightedListadoId={highlightedIds}
