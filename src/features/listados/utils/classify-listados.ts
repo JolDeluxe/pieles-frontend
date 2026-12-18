@@ -85,8 +85,11 @@ export function canOperateListadoFrente(
   }
 
   // 2. Extraer asignación explícita según dominio de la operación
+  // El rol AUDITOR puede registrar Regreso de Material ('almacen') usando su alcance de auditoría.
   const rawAsignacion =
-    operacion === 'auditoria' ? user.tipoMaterialAuditor : user.tipoSurtidoAlmacen;
+    operacion === 'auditoria'
+      ? user.tipoMaterialAuditor
+      : user.tipoSurtidoAlmacen || (user.rol === 'AUDITOR' ? user.tipoMaterialAuditor : null);
 
   if (rawAsignacion && rawAsignacion.trim() !== '') {
     const permitidos = rawAsignacion
