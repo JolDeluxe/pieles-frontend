@@ -144,11 +144,11 @@ function ResumenContadores({
   return (
     <section aria-label="Total de listados" className="flex flex-wrap items-baseline gap-x-6 sm:gap-x-8 gap-y-2 px-1 py-1.5">
       <div className="flex items-baseline gap-3 sm:gap-4">
-        <span className={cn("text-xl sm:text-2xl lg:text-3xl font-black tracking-wide uppercase leading-none", todosEnRojo ? "text-danger" : "text-text-primary")}>
+        <span className={cn("text-2xl sm:text-3xl lg:text-[35px] font-black tracking-wide uppercase leading-none", todosEnRojo ? "text-danger" : "text-text-primary")}>
           TOTAL <span className="tabular-nums">{safeTotal}</span>
         </span>
         {(showPorcentajes || !todosEnRojo) && (
-          <span className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-danger leading-none" title={`${safeRojo} listados fuera de tiempo`}>
+          <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-danger leading-none" title={`${safeRojo} listados fuera de tiempo`}>
             {safeRojo}
           </span>
         )}
@@ -156,13 +156,13 @@ function ResumenContadores({
       {showPorcentajes && (
         <div className="flex flex-wrap items-baseline gap-x-5 sm:gap-x-6 gap-y-1.5 border-l-2 border-border/80 pl-5 sm:pl-6">
           <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-danger leading-none">{porcentajeFaltante}%</span>
-            <span className="text-sm sm:text-base lg:text-lg font-bold text-text-secondary">Faltante</span>
+            <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-danger leading-none">{porcentajeFaltante}%</span>
+            <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">Faltante</span>
           </span>
-          <span className="text-lg sm:text-xl font-bold text-text-muted/40 hidden sm:inline">·</span>
+          <span className="text-xl sm:text-2xl font-bold text-text-muted/40 hidden sm:inline">·</span>
           <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
-            <span className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">{porcentajeEfectividad}%</span>
-            <span className="text-sm sm:text-base lg:text-lg font-bold text-text-secondary">Efectividad de avance</span>
+            <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">{porcentajeEfectividad}%</span>
+            <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">Efectividad de avance</span>
           </span>
         </div>
       )}
@@ -781,13 +781,13 @@ export function ListadosPendientesParalelaTable({
               <>
                 <div className="flex items-baseline gap-3 sm:gap-4">
                   <span className={cn(
-                    "text-xl sm:text-2xl lg:text-3xl font-black tracking-wide uppercase leading-none",
+                    "text-2xl sm:text-3xl lg:text-[35px] font-black tracking-wide uppercase leading-none",
                     todosEnRojo ? "text-danger" : "text-text-primary"
                   )}>
                     TOTAL <span className="tabular-nums">{safeTotal}</span>
                   </span>
                   <span
-                    className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-danger leading-none"
+                    className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-danger leading-none"
                     title={`${safeRojo} programas fuera de tiempo`}
                   >
                     {safeRojo}
@@ -798,22 +798,22 @@ export function ListadosPendientesParalelaTable({
                     className="inline-flex items-baseline gap-2 whitespace-nowrap"
                     title={`${safeRojo} de ${safeTotal} programas fuera de tiempo`}
                   >
-                    <span className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-danger leading-none">
+                    <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-danger leading-none">
                       {porcentajeFaltante}%
                     </span>
-                    <span className="text-sm sm:text-base lg:text-lg font-bold text-text-secondary">
+                    <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">
                       Faltante
                     </span>
                   </span>
-                  <span className="text-lg sm:text-xl font-bold text-text-muted/40 hidden sm:inline">·</span>
+                  <span className="text-xl sm:text-2xl font-bold text-text-muted/40 hidden sm:inline">·</span>
                   <span
                     className="inline-flex items-baseline gap-2 whitespace-nowrap"
                     title={`${safeTotal - safeRojo} de ${safeTotal} programas en tiempo`}
                   >
-                    <span className="text-xl sm:text-2xl lg:text-3xl font-black tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
+                    <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">
                       {porcentajeEfectividad}%
                     </span>
-                    <span className="text-sm sm:text-base lg:text-lg font-bold text-text-secondary">
+                    <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">
                       Efectividad de avance
                     </span>
                   </span>
