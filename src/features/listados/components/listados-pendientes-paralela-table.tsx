@@ -162,7 +162,7 @@ function ResumenContadores({
           <span className="text-xl sm:text-2xl font-bold text-text-muted/40 hidden sm:inline">·</span>
           <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
             <span className="text-2xl sm:text-3xl lg:text-[35px] font-black tabular-nums text-emerald-600 dark:text-emerald-400 leading-none">{porcentajeEfectividad}%</span>
-            <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">Efectividad de avance</span>
+            <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">Programas en tiempo</span>
           </span>
         </div>
       )}
@@ -814,7 +814,7 @@ export function ListadosPendientesParalelaTable({
                       {porcentajeEfectividad}%
                     </span>
                     <span className="text-base sm:text-lg lg:text-xl font-bold text-text-secondary">
-                      Efectividad de avance
+                      Programas en tiempo
                     </span>
                   </span>
                 </div>
